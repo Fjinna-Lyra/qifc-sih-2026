@@ -102,9 +102,19 @@ $$\min Z_1 = \sum_{v \in V} \left( C_v^{\text{charter}} \cdot T_v + C_v^{\text{m
 $$\min Z_2 = \sum_{v \in V} \left( \text{EF}_f \cdot F_v(s_v) \cdot \text{LHV}_f - \Delta_{\text{shore}} \cdot E_v^{\text{grid}} \right)$$
 
 **Subject to Constraints:**
-1. **Cargo Demand Satisfaction**: $\sum_{v \in V} x_v \cdot \text{Capacity}_v \ge D_{\text{cargo}}$
-2. **Speed Limits**: $s_v^{\min} \le s_v \le s_v^{\max}$
-3. **IMO CII Compliance**: $\frac{\sum \text{CO}_{2,v} \cdot 10^6}{\sum \text{DWT}_v \cdot d_v} \le \text{CII}_{\text{target}}$
+
+1. **Cargo Demand Satisfaction**:
+
+$$\sum_{v \in V} x_v \cdot \text{Capacity}_v \ge D_{\text{cargo}}$$
+
+2. **Speed Limits**:
+
+$$s_v^{\min} \le s_v \le s_v^{\max}$$
+
+3. **IMO CII Compliance**:
+
+$$\frac{\sum \text{CO}_{2,v} \cdot 10^6}{\sum \text{DWT}_v \cdot d_v} \le \text{CII}_{\text{target}}$$
+
 
 ### 4. Quantum-Inspired Evolutionary Algorithm (QIEA)
 
