@@ -1,0 +1,27 @@
+{
+  "model_type": "CatBoostRegressor",
+  "version": "1.0.0-SIH2026",
+  "train_samples": 5152,
+  "test_samples": 1288,
+  "train_r2": 0.9992,
+  "test_r2": 0.9948,
+  "test_rmse": 11.7939,
+  "test_mae": 5.3839,
+  "test_mape_pct": 11.47,
+  "feature_importance": {
+    "dwt": 15.15,
+    "speed_knots": 24.869,
+    "distance_nm": 25.966,
+    "wave_height_m": 0.851,
+    "wind_speed_knots": 1.036,
+    "current_speed_knots": 0.383,
+    "temperature_c": 0.219,
+    "draft_m": 1.98,
+    "seafloor_depth_m": 0.101,
+    "engine_efficiency": 0.207,
+    "vessel_type": 0.186,
+    "fuel_type": 28.849,
+    "weather_condition": 0.202
+  },
+  "meets_target_r2": true
+}

@@ -1,0 +1,28 @@
+# Quantum-Inspired Green Fleet Management System Dependencies
+# Smart India Hackathon 2026 (Problem Statement 26138)
+
+# Core Scientific Computing
+numpy>=1.26.0
+pandas>=2.0.0
+scipy>=1.12.0
+
+# Machine Learning & Tabular Models
+catboost>=1.2.0
+scikit-learn>=1.4.0
+xgboost>=2.0.0
+
+# Backend REST API
+fastapi>=0.110.0
+uvicorn>=0.28.0
+pydantic>=2.6.0
+pydantic-settings>=2.2.0
+python-multipart>=0.0.9
+requests>=2.31.0
+
+# Frontend & Interactive Visualization
+streamlit>=1.32.0
+plotly>=5.20.0
+matplotlib>=3.8.0
+
+# Utility & Documentation Tools
+pypdf>=4.0.0
