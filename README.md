@@ -244,5 +244,5 @@ curl -X POST "http://localhost:8000/optimize-fleet" \
     "algorithm": "QIEA",
     "pop_size": 30,
     "generations": 35
-  }'
+  }'.
 ```
