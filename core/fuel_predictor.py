@@ -171,6 +171,7 @@ class FuelPredictor:
             )
             self.model.fit(X_train_enc, y_train)
             y_pred_train = self.model.predict(X_train_enc)
+            y_pred_test = self.model.predict(X_test_enc)
             from sklearn.inspection import permutation_importance
             perm_imp = permutation_importance(self.model, X_test_enc, y_test, n_repeats=5, random_state=42)
             imp_scores = perm_imp.importances_mean
