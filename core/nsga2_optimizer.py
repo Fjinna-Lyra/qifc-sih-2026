@@ -3,11 +3,6 @@ NSGA-II Classical Evolutionary Optimization Baseline
 Used for benchmarking against QIEA.
 """
 
-import sys, os
-_workspace_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _workspace_root not in sys.path:
-    sys.path.insert(0, _workspace_root)
-
 import time
 from typing import List, Dict, Tuple, Any, Optional
 import numpy as np
@@ -16,10 +11,10 @@ from core.maritime_models import (
     FUEL_PROPERTIES, 
     CANDIDATE_VESSELS, 
     MARITIME_ROUTES, 
-    FleetSolution,
     OptimizationRequest,
     OptimizationResponse
 )
+from core.pareto import build_optimization_response
 from core.qiea_optimizer import QuantumFleetOptimizer
 
 class NSGA2FleetOptimizer:
@@ -264,47 +259,15 @@ class NSGA2FleetOptimizer:
             if not all_candidate_solutions:
                 all_candidate_solutions = [comb_decoded[0]]
                 
-        costs_all = np.array([s["total_cost_usd"] for s in all_candidate_solutions])
-        emissions_all = np.array([s["total_ghg_emissions_tons"] for s in all_candidate_solutions])
-        final_fronts = self.qiea_helper._fast_non_dominated_sort(costs_all, emissions_all)
-        
-        pareto_solutions = [all_candidate_solutions[idx] for idx in final_fronts[0]]
-        pareto_solutions.sort(key=lambda x: x["total_cost_usd"])
-        
-        pydantic_pareto: List[FleetSolution] = []
-        for idx, sol in enumerate(pareto_solutions):
-            sat_pct = min(100.0, (sol["total_capacity_tons"] / req.cargo_demand_tons) * 100.0)
-            ratings = [v["cii_grade"] for v in sol["deployed_vessels"]]
-            dominant_grade = "A" if "A" in ratings and "E" not in ratings else ("B" if "B" in ratings else "C")
-            shore_used = any(v["shore_power_used"] for v in sol["deployed_vessels"])
-            
-            pydantic_pareto.append(FleetSolution(
-                deployed_vessels=sol["deployed_vessels"],
-                total_cost_usd=sol["total_cost_usd"],
-                total_ghg_emissions_tons=sol["total_ghg_emissions_tons"],
-                total_capacity_tons=sol["total_capacity_tons"],
-                demand_satisfied_pct=round(sat_pct, 1),
-                fleet_cii_rating=dominant_grade,
-                shore_power_utilized=shore_used,
-                pareto_rank=idx + 1
-            ))
-            
-        best_compromise = pydantic_pareto[len(pydantic_pareto) // 2] if pydantic_pareto else None
-        exec_duration = time.time() - start_time
-        
-        return OptimizationResponse(
+        return build_optimization_response(
             algorithm_used="NSGA-II (Classical Genetic Algorithm Baseline)",
-            execution_time_seconds=round(exec_duration, 3),
-            num_pareto_solutions=len(pydantic_pareto),
-            pareto_front=pydantic_pareto,
-            best_compromise_solution=best_compromise,
-            convergence_history={
-                "generations": list(range(1, req.generations + 1)),
-                "best_cost": [round(c, 2) for c in history_best_cost],
-                "best_emissions": [round(e, 2) for e in history_best_emissions],
-                "hypervolume": history_hypervolume
-            },
-            summary_message=f"NSGA-II completed {req.generations} generations in {exec_duration:.2f}s. Discovered {len(pydantic_pareto)} non-dominated Pareto solutions."
+            req=req,
+            candidates=all_candidate_solutions,
+            history_best_cost=history_best_cost,
+            history_best_emissions=history_best_emissions,
+            history_hypervolume=history_hypervolume,
+            exec_duration=time.time() - start_time,
+            short_name="NSGA-II",
         )
 
 # Global singleton
