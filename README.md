@@ -29,23 +29,29 @@ This repository implements an end-to-end **Quantum-Inspired Green Fleet Manageme
 
 ```
 +-----------------------------------------------------------------------------------+
-|                        STREAMLIT CONTROL DASHBOARD (UI)                          |
-|  [Tab 1: Optimizer]   [Tab 2: Scenarios]   [Tab 3: Benchmark]   [Tab 4: Predictor]   |
+|                        REACT FRONTEND (Vite + Tailwind + Recharts)                |
+|  [Control Room]   [Quantum Optimizer]   [Fuel Scenarios]   [Benchmark]  [Predictor]|
 +------------------------------------------+----------------------------------------+
-                                           | HTTP / Python Core
+                                           | HTTP (port 5173 -> 8000)
 +------------------------------------------v----------------------------------------+
-|                             FASTAPI REST BACKEND                                  |
-|   • POST /predict-fuel                   • POST /optimize-fleet (QIEA vs NSGA-II) |
-|   • POST /benchmark                      • POST /cii-evaluate                     |
-|   • GET /fuels                           • GET /vessels                           |
+|                             FASTAPI REST MICROSERVICE (/backend)                  |
+|   • POST /predict (CatBoost inference)   • POST /optimize (QIEA vs NSGA-II)       |
+|   • POST /benchmark (Comparative suite)  • POST /cii-evaluate (IMO MEPC.337)      |
+|   • GET /fuels, /vessels, /routes        • POST /batch-predict (Fleet CSV)        |
 +------------------------------------------+----------------------------------------+
-                                           |
-    +--------------------------------------+-----------------------------------+
-    |                                                                          |
-+---v----------------------------------+   +-----------------------------------v----+
-|  MODULE 4: ML FUEL PREDICTOR         |   | MODULE 1: QUANTUM FLEET OPTIMIZER      |
-|  • Physics Synthetic Generator (5k)  |   | • QIEA Core Engine (NumPy Q-bits)      |
-|  • Real Dataset Fusion (`datasets/`) |   | • Quantum Rotation Gates U(delta theta)|
+                     | In-Process Python Core   ^
+                     | (Zero latency)           |
++--------------------v---------------------+    |
+|       STREAMLIT TEST DASHBOARD (UI)      |----+
+|            (/streamlit_app)              |
++------------------------------------------+
+                     |
+    +----------------+------------------------------------------------+
+    |                                                                 |
++---v----------------------------------+   +--------------------------v-------------+
+|  MODULE 4: ML FUEL PREDICTOR (/core) |   | MODULE 1: QUANTUM FLEET OPTIMIZER (/core)
+|  • Physics Synthetic Generator (5k)  |   | • Pure NumPy QIEA Amplitudes [alpha, beta]
+|  • Real Dataset Fusion (`datasets/`) |   | • Directed Quantum Rotation Gates U(Δθ)|
 |  • CatBoost Regressor (R^2 = 0.988)  |   | • NSGA-II Classical Baseline Engine    |
 |  • IMO MEPC.337(76) CII Evaluator    |   | • Pareto Hypervolume & Spacing Metrics |
 +--------------------------------------+   +----------------------------------------+
@@ -57,17 +63,18 @@ This repository implements an end-to-end **Quantum-Inspired Green Fleet Manageme
 
 | Deliverable ID | Component Description | Implementation Details & Artifacts | Status |
 | :--- | :--- | :--- | :---: |
-| **D1: Mathematical Model** | Multi-Objective Mixed-Integer Non-Linear formulation (Cost & GHG minimization, CII & cargo constraints) | [`core/maritime_models.py`](file:///e:/Downloads/qifc-sih-2026/core/maritime_models.py) | Complete |
-| **D2: Fuel Predictor Module** | CatBoost Regressor trained on real + synthetic physics data ($R^2 = 0.9888$, RMSE = 15.04 tons) | [`core/fuel_predictor.py`](file:///e:/Downloads/qifc-sih-2026/core/fuel_predictor.py), [`models/catboost_fuel_model.cbm`](file:///e:/Downloads/qifc-sih-2026/models/catboost_fuel_model.cbm) | Complete |
-| **D3: QIEA Core Engine** | Pure NumPy Quantum-Inspired Evolutionary Algorithm ($[\alpha, \beta]$ Q-bits, state collapse, rotation gates) | [`core/qiea_optimizer.py`](file:///e:/Downloads/qifc-sih-2026/core/qiea_optimizer.py) | Complete |
-| **D4: Classical Baseline Engine** | Non-dominated Sorting Genetic Algorithm II (NSGA-II) with binary tournament, SBX, and crowding distance | [`core/nsga2_optimizer.py`](file:///e:/Downloads/qifc-sih-2026/core/nsga2_optimizer.py) | Complete |
-| **D5: Multi-Objective Framework** | Fast non-dominated sorting, Pareto front extraction, knee-point recommendation | [`core/qiea_optimizer.py`](file:///e:/Downloads/qifc-sih-2026/core/qiea_optimizer.py) | Complete |
-| **D6: Constraint Handler** | Cargo demand fulfillment, speed bounds $[s_{\min}, s_{\max}]$, IMO CII grade compliance | [`core/qiea_optimizer.py`](file:///e:/Downloads/qifc-sih-2026/core/qiea_optimizer.py) | Complete |
-| **D7: Alternative Fuel Module** | Thermodynamic LHV, energy density, lifecycle emissions, and bunker pricing (HFO, LNG, Methanol, Ammonia, H2) | [`core/maritime_models.py`](file:///e:/Downloads/qifc-sih-2026/core/maritime_models.py) | Complete |
-| **D8: Shore Power Planner** | Port-level cold-ironing hotelling energy, aux diesel displacement, and grid carbon intensity | [`core/maritime_models.py`](file:///e:/Downloads/qifc-sih-2026/core/maritime_models.py), [`dashboard/tab_scenarios.py`](file:///e:/Downloads/qifc-sih-2026/dashboard/tab_scenarios.py) | Complete |
-| **D9: Benchmarking Suite** | Generational convergence curves, hypervolume, Schott's Spacing metric, and runtime comparison | [`core/benchmark.py`](file:///e:/Downloads/qifc-sih-2026/core/benchmark.py), [`dashboard/tab_benchmark.py`](file:///e:/Downloads/qifc-sih-2026/dashboard/tab_benchmark.py) | Complete |
-| **D10: REST API Backend** | FastAPI application exposing `/predict-fuel`, `/optimize-fleet`, `/benchmark`, `/cii-evaluate` | [`api/app.py`](file:///e:/Downloads/qifc-sih-2026/api/app.py) | Complete |
-| **D11: Interactive Dashboard** | 4-Tab Streamlit web application with Plotly 2D/3D visualizations and scenario analyzers | [`dashboard/app.py`](file:///e:/Downloads/qifc-sih-2026/dashboard/app.py) | Complete |
+| **D1: Mathematical Model** | Multi-Objective Mixed-Integer Non-Linear formulation (Cost & GHG minimization, CII & cargo constraints) | [`core/maritime_models.py`](file:///e:/Documents/Projects/qifc-sih-2026/core/maritime_models.py) | Complete |
+| **D2: Fuel Predictor Module** | CatBoost Regressor trained on real + synthetic physics data ($R^2 = 0.9888$, RMSE = 15.04 tons) | [`core/fuel_predictor.py`](file:///e:/Documents/Projects/qifc-sih-2026/core/fuel_predictor.py), [`models/catboost_fuel_model.cbm`](file:///e:/Documents/Projects/qifc-sih-2026/models/catboost_fuel_model.cbm) | Complete |
+| **D3: QIEA Core Engine** | Pure NumPy Quantum-Inspired Evolutionary Algorithm ($[\alpha, \beta]$ Q-bits, state collapse, rotation gates) | [`core/qiea_optimizer.py`](file:///e:/Documents/Projects/qifc-sih-2026/core/qiea_optimizer.py) | Complete |
+| **D4: Classical Baseline Engine** | Non-dominated Sorting Genetic Algorithm II (NSGA-II) with binary tournament, SBX, and crowding distance | [`core/nsga2_optimizer.py`](file:///e:/Documents/Projects/qifc-sih-2026/core/nsga2_optimizer.py) | Complete |
+| **D5: Multi-Objective Framework** | Fast non-dominated sorting, Pareto front extraction, knee-point recommendation | [`core/qiea_optimizer.py`](file:///e:/Documents/Projects/qifc-sih-2026/core/qiea_optimizer.py) | Complete |
+| **D6: Constraint Handler** | Cargo demand fulfillment, speed bounds $[s_{\min}, s_{\max}]$, IMO CII grade compliance | [`core/qiea_optimizer.py`](file:///e:/Documents/Projects/qifc-sih-2026/core/qiea_optimizer.py) | Complete |
+| **D7: Alternative Fuel Module** | Thermodynamic LHV, energy density, lifecycle emissions, and bunker pricing (HFO, LNG, Methanol, Ammonia, H2) | [`core/maritime_models.py`](file:///e:/Documents/Projects/qifc-sih-2026/core/maritime_models.py) | Complete |
+| **D8: Shore Power Planner** | Port-level cold-ironing hotelling energy, aux diesel displacement, and grid carbon intensity | [`core/maritime_models.py`](file:///e:/Documents/Projects/qifc-sih-2026/core/maritime_models.py), [`dashboard/tab_scenarios.py`](file:///e:/Documents/Projects/qifc-sih-2026/dashboard/tab_scenarios.py) | Complete |
+| **D9: Benchmarking Suite** | Generational convergence curves, hypervolume, Schott's Spacing metric, and runtime comparison | [`core/benchmark.py`](file:///e:/Documents/Projects/qifc-sih-2026/core/benchmark.py), [`dashboard/tab_benchmark.py`](file:///e:/Documents/Projects/qifc-sih-2026/dashboard/tab_benchmark.py) | Complete |
+| **D10: REST API Backend** | FastAPI application exposing generic endpoints for prediction, optimization, and benchmarks | [`backend/app.py`](file:///e:/Documents/Projects/qifc-sih-2026/backend/app.py) | Complete |
+| **D11: Streamlit App** | Standalone internal testing dashboard directly utilizing `/core` | [`streamlit_app/app.py`](file:///e:/Documents/Projects/qifc-sih-2026/streamlit_app/app.py) | Complete |
+| **D12: Modern React Frontend** | Production UI (Vite + Tailwind + Lucide + Recharts) for fleet selection, Pareto explorer & what-if diagnostics | [`frontend/src/App.jsx`](file:///e:/Documents/Projects/qifc-sih-2026/frontend/src/App.jsx) | Complete |
 
 ---
 
@@ -134,28 +141,40 @@ where $\Delta\theta_j = s(\alpha_j, \beta_j) \cdot \theta_0$ dynamically updates
 
 ---
 
-## Repository Structure & Dataset Placement
+## Repository Structure
 
 ```
 qifc-sih-2026/
-├── api/
+├── backend/                        # Production FastAPI REST Microservice
 │   ├── __init__.py
-│   └── app.py                      # FastAPI REST API Backend
-├── core/
+│   └── app.py                      # REST Endpoints: /predict, /optimize, /benchmark, etc.
+├── core/                           # Shared Single Source of Truth
 │   ├── __init__.py
 │   ├── maritime_models.py          # IMO CII, fuel properties, fleet schemas
 │   ├── data_synthesizer.py         # Physics-based synthetic voyage generator (5,000 records)
-│   ├── fuel_predictor.py           # CatBoost regressor engine & inference
+│   ├── fuel_predictor.py           # CatBoost / HistGradientBoosting regressor engine & inference
+│   ├── pareto.py                   # Shared Pareto non-dominated sorting & response builder
 │   ├── qiea_optimizer.py           # Pure NumPy Quantum-Inspired Evolutionary Algorithm
 │   ├── nsga2_optimizer.py          # Classical NSGA-II baseline optimizer
+│   ├── ports_data.py               # World ports & green corridor arcs loader
+│   ├── globe_renderer.py           # 3D Globe.GL HTML renderer for Streamlit
 │   └── benchmark.py                # Hypervolume, spacing, and convergence benchmarking
-├── dashboard/
+├── streamlit_app/                  # Standalone Streamlit Dashboard (Internal Testing)
 │   ├── __init__.py
-│   ├── app.py                      # Streamlit entry point
+│   ├── app.py                      # Streamlit entry point (calls core directly)
 │   ├── tab_optimizer.py            # Tab 1: Quantum Fleet Optimizer & Pareto Explorer
 │   ├── tab_scenarios.py            # Tab 2: Alternative Fuels & Green Corridors
 │   ├── tab_benchmark.py            # Tab 3: Adversarial QIEA vs NSGA-II Benchmarks
-│   └── tab_predictor.py            # Tab 4: AI Predictor & What-if UI (Fuel Calculator)
+│   └── tab_predictor.py            # Tab 4: AI Predictor & What-if UI
+├── frontend/                       # Modern React Frontend (Vite + Tailwind + Recharts)
+│   ├── src/
+│   │   ├── api/client.js           # Axios API client connecting to FastAPI backend
+│   │   ├── components/             # Reusable UI (Navbar, StatCard, CIIGauge, etc.)
+│   │   ├── pages/                  # Views: Overview, Predictor, Optimizer, Scenarios, Benchmark
+│   │   ├── App.jsx
+│   │   └── index.css               # Maritime dark theme styles
+│   ├── package.json
+│   └── vite.config.js
 ├── datasets/                       # Real maritime datasets
 │   ├── ship_fuel_efficiency.csv    # 1,440 real voyage records across 120 vessels
 │   └── methane-emissions.csv       # IMO/OWID shipping emissions reference
@@ -169,8 +188,8 @@ qifc-sih-2026/
 │   ├── test_api.py                 # FastAPI integration tests
 │   ├── test_predictor.py           # CatBoost accuracy & confidence tests
 │   └── test_qiea.py                # QIEA Q-bit normalization & constraint tests
-├── requirements.txt                # Production dependencies
-└── README.md                       # Comprehensive solution documentation
+├── requirements.txt                # Python backend dependencies
+└── README.md                       # Comprehensive documentation
 ```
 
 ---
@@ -190,7 +209,7 @@ venv\Scripts\activate
 # On Linux/macOS:
 source venv/bin/activate
 
-# Install dependencies
+# Install Python backend dependencies
 pip install -r requirements.txt
 ```
 
@@ -199,17 +218,25 @@ pip install -r requirements.txt
 python -m pytest tests/ -v
 ```
 
-### 3. Launch Streamlit Interactive Dashboard
+### 3. Launch the Backend REST API (FastAPI)
 ```bash
-streamlit run dashboard/app.py
+python -m uvicorn backend.app:app --host 0.0.0.0 --port 8000 --reload
 ```
-*Access the dashboard at `http://localhost:8501`.*
+*Access interactive Swagger UI API Docs at `http://localhost:8000/docs`.*
 
-### 4. Launch FastAPI REST API Backend
+### 4. Launch the React Frontend (Vite)
 ```bash
-python -m uvicorn api.app:app --host 0.0.0.0 --port 8000 --reload
+cd frontend
+npm install
+npm run dev
 ```
-*Access Swagger UI API Docs at `http://localhost:8000/docs`.*
+*Access the React UI at `http://localhost:5173`.*
+
+### 5. Launch the Streamlit Testing Dashboard (Optional / Fallback)
+```bash
+streamlit run streamlit_app/app.py
+```
+*Access the Streamlit app at `http://localhost:8501`.*
 
 ---
 
