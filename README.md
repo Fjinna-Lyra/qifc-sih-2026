@@ -156,8 +156,9 @@ qifc-sih-2026/
 │   ├── pareto.py                   # Shared Pareto non-dominated sorting & response builder
 │   ├── qiea_optimizer.py           # Pure NumPy Quantum-Inspired Evolutionary Algorithm
 │   ├── nsga2_optimizer.py          # Classical NSGA-II baseline optimizer
-│   ├── ports_data.py               # World ports & green corridor arcs loader
-│   ├── globe_renderer.py           # 3D Globe.GL HTML renderer for Streamlit
+│   ├── ports_data.py               # World ports (13,275+ UN/LOCODE + NGA WPI) & Haversine helper
+│   ├── sea_router.py               # searoute + Shapely sea routing, Nominatim geocode, OSRM road legs
+│   ├── map_renderer.py             # Leaflet + MarkerCluster + Fuse.js 2D map renderer for Streamlit
 │   └── benchmark.py                # Hypervolume, spacing, and convergence benchmarking
 ├── streamlit_app/                  # Standalone Streamlit Dashboard (Internal Testing)
 │   ├── __init__.py
@@ -273,3 +274,12 @@ curl -X POST "http://localhost:8000/optimize-fleet" \
     "generations": 35
   }'.
 ```
+
+---
+
+## Global Seaports Map & Sea Route Planner
+
+- **Data Sources**: Built strictly from `datasets/un_locode.csv` (UN/LOCODE function code `1` seaports) and `datasets/world_port_index/WPI.dbf` (NGA World Port Index, preferred coordinates & harbor sizes) via `python scripts/build_ports.py` (**13,275 seaports**, **247 main ports**).
+- **Sea Routing (`GET /api/route?from=CNSHA&to=NLRTM`)**: Uses `searoute` (Marnet network) with approach-segment snapping (`append_orig_dest=True`), `shapely` path simplification, canal/strait avoidance (`avoid_suez`, `avoid_panama`, `avoid_malacca`), bounding-box strait detection, and SQLite route caching (`data/route_cache.db`).
+- **Door-to-Door Shipment Planner**: Uses OpenStreetMap **Nominatim** (`GET /api/geocode`, debounced & cached), **OSRM** (`GET /api/road-route`) for truck legs + optional rail speed estimate, and Leaflet + MarkerCluster + Fuse.js for 2-tap port selection and animated route playback.
+- **Route Accuracy Validation**: Run `python scripts/validate_routes.py` to compare computed nautical miles against published reference port pairs.

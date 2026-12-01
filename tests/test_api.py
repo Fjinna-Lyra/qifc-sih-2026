@@ -77,3 +77,30 @@ def test_cii_evaluate_endpoint():
     data = response.json()
     assert "cii_grade" in data
     assert "attained_cii" in data
+
+def test_ports_and_connections_endpoints():
+    res_ports = client.get("/ports")
+    assert res_ports.status_code == 200
+    ports = res_ports.json()
+    assert len(ports) >= 20
+    assert any(p["id"] == "CN-SHA" for p in ports)
+
+    res_conns = client.get("/port-connections")
+    assert res_conns.status_code == 200
+    conns = res_conns.json()
+    assert len(conns) > 0
+    assert "sourcePort" in conns[0]
+    assert "destPort" in conns[0]
+
+
+def test_sea_route_endpoint():
+    res = client.get("/api/route", params={"from": "CNSHA", "to": "NLRTM", "speed_knots": 14})
+    assert res.status_code == 200
+    data = res.json()
+    assert data["distance_nm"] > 9000
+    assert data["geojson"]["geometry"]["type"] == "LineString"
+    assert len(data["geojson"]["geometry"]["coordinates"]) > 10
+
+    bad = client.get("/api/route", params={"from": "INVALID", "to": "NLRTM"})
+    assert bad.status_code == 404
+
