@@ -163,14 +163,6 @@ def render_optimizer_tab():
         filtered_ids = [p["id"] for p in filtered_ports]
         vessel_speed = 14.0
 
-        r1, r2, r3 = st.columns(3)
-        with r1:
-            avoid_suez = st.checkbox("Avoid Suez Canal", value=False, key="st_opt_avoid_suez")
-        with r2:
-            avoid_panama = st.checkbox("Avoid Panama Canal", value=False, key="st_opt_avoid_panama")
-        with r3:
-            avoid_malacca = st.checkbox("Avoid Strait of Malacca", value=False, key="st_opt_avoid_malacca")
-
         p_col1, p_col2, p_col3 = st.columns([2, 2, 1])
         with p_col1:
             if st.session_state["st_opt_origin_port"] not in filtered_ids and filtered_ids:
@@ -200,9 +192,6 @@ def render_optimizer_tab():
                 op,
                 dp,
                 speed_knots=float(vessel_speed),
-                avoid_suez=avoid_suez,
-                avoid_panama=avoid_panama,
-                avoid_malacca=avoid_malacca,
             )
         except Exception as e:
             st.error(f"Sea routing failed: {e}")
