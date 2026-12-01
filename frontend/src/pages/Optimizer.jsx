@@ -40,6 +40,13 @@ export default function Optimizer({ routes, fuels, ports = [] }) {
   const [destPortId, setDestPortId] = useState('NL-RTM');
   const [customDistanceNm, setCustomDistanceNm] = useState(null);
   const [cargoDemand, setCargoDemand] = useState(65000);
+  const [history, setHistory] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('qifc_opt_history') || '[]');
+    } catch {
+      return [];
+    }
+  });
   const [allowedFuels, setAllowedFuels] = useState(['HFO', 'LNG', 'Methanol', 'Ammonia', 'Hydrogen']);
   const [enableShorePower, setEnableShorePower] = useState(true);
   const [algorithm, setAlgorithm] = useState('QIEA');
@@ -59,12 +66,13 @@ export default function Optimizer({ routes, fuels, ports = [] }) {
     }
   };
 
-  const handleRunOptimization = async () => {
+  const handleRunOptimization = async (overrideDistNm = null) => {
     setLoading(true);
     try {
       const originPort = ports.find((p) => p.id === originPortId);
       const destPort = ports.find((p) => p.id === destPortId);
-      const isCustomMap = routeId === 'CUSTOM_MAP' && customDistanceNm;
+      const activeDist = overrideDistNm || customDistanceNm;
+      const isCustomMap = routeId === 'CUSTOM_MAP' && activeDist;
 
       const payload = {
         cargo_demand_tons: parseFloat(cargoDemand),
@@ -73,7 +81,7 @@ export default function Optimizer({ routes, fuels, ports = [] }) {
           ? {
               custom_origin: originPort ? `${originPort.name} (${originPort.country})` : originPortId,
               custom_destination: destPort ? `${destPort.name} (${destPort.country})` : destPortId,
-              custom_distance_nm: customDistanceNm,
+              custom_distance_nm: activeDist,
             }
           : {}),
         allowed_fuels: allowedFuels,
@@ -90,6 +98,29 @@ export default function Optimizer({ routes, fuels, ports = [] }) {
       if (res.pareto_front && res.pareto_front.length > 0) {
         const mid = res.best_compromise_solution || res.pareto_front[Math.floor(res.pareto_front.length / 2)];
         setSelectedSolution(mid);
+
+        const minCost = Math.min(...res.pareto_front.map((s) => s.total_cost_usd));
+        const minGhg = Math.min(...res.pareto_front.map((s) => s.total_ghg_emissions_tons));
+        const routeLabel = isCustomMap
+          ? `${originPort?.name || originPortId} → ${destPort?.name || destPortId}`
+          : routes?.[routeId]?.name || routeId;
+        const entry = {
+          timestamp: new Date().toLocaleTimeString(),
+          route: routeLabel,
+          distanceNm: isCustomMap ? activeDist : routes?.[routeId]?.distance_nm || 0,
+          algorithm,
+          solutions: res.num_pareto_solutions,
+          minCost: Math.round(minCost),
+          minGhg: Number(minGhg.toFixed(1)),
+          kneeCii: mid?.fleet_cii_rating || '-',
+        };
+        setHistory((prev) => {
+          const next = [entry, ...prev].slice(0, 15);
+          try {
+            localStorage.setItem('qifc_opt_history', JSON.stringify(next));
+          } catch {}
+          return next;
+        });
       }
     } catch (err) {
       console.error('Optimization error:', err);
@@ -101,6 +132,13 @@ export default function Optimizer({ routes, fuels, ports = [] }) {
   useEffect(() => {
     handleRunOptimization();
   }, []);
+
+  useEffect(() => {
+    if (routeId === 'CUSTOM_MAP' && customDistanceNm) {
+      handleRunOptimization(customDistanceNm);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customDistanceNm]);
 
   const paretoScatterData = (results?.pareto_front || []).map((s) => ({
     x: s.total_cost_usd,
@@ -532,6 +570,55 @@ export default function Optimizer({ routes, fuels, ports = [] }) {
                         Grade {v.cii_grade}
                       </span>
                     </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Optimization Run History */}
+      {history.length > 0 && (
+        <div className="bg-card border border-border-subtle rounded-xl p-5 shadow-card space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-medium text-ink-primary">Optimization Run History</h3>
+            <button
+              type="button"
+              onClick={() => {
+                setHistory([]);
+                localStorage.removeItem('qifc_opt_history');
+              }}
+              className="text-xs text-ink-muted hover:text-ink-primary"
+            >
+              Clear history
+            </button>
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-border-subtle">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-900 text-ink-muted font-mono">
+                <tr>
+                  <th className="p-2.5">Time</th>
+                  <th className="p-2.5">Route</th>
+                  <th className="p-2.5">Distance</th>
+                  <th className="p-2.5">Engine</th>
+                  <th className="p-2.5">Solutions</th>
+                  <th className="p-2.5">Min Cost</th>
+                  <th className="p-2.5">Min GHG</th>
+                  <th className="p-2.5">Knee CII</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80 font-mono">
+                {history.map((h, idx) => (
+                  <tr key={idx} className="hover:bg-slate-800/40">
+                    <td className="p-2.5 text-ink-muted">{h.timestamp}</td>
+                    <td className="p-2.5 font-sans text-ink-primary">{h.route}</td>
+                    <td className="p-2.5 text-ink-secondary">{Number(h.distanceNm).toLocaleString()} nm</td>
+                    <td className="p-2.5 text-sky-400">{h.algorithm}</td>
+                    <td className="p-2.5 text-ink-primary">{h.solutions}</td>
+                    <td className="p-2.5 text-amber-400">${Number(h.minCost).toLocaleString()}</td>
+                    <td className="p-2.5 text-emerald-400">{h.minGhg} t</td>
+                    <td className="p-2.5 text-ink-primary">Grade {h.kneeCii}</td>
                   </tr>
                 ))}
               </tbody>

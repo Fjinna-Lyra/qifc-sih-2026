@@ -285,7 +285,7 @@ def generate_map_html(
           </div>
 
           <div class="actions-row">
-            <button id="computeBtn" type="button" class="primary-btn" disabled>Compute sea route</button>
+            <a id="computeBtn" href="#" target="_top" class="primary-btn" style="text-align:center; text-decoration:none; display:block;" aria-disabled="true">Compute sea route</a>
             <button id="clearBtn" type="button" class="clear-link">Clear</button>
           </div>
         </div>
@@ -320,7 +320,7 @@ def generate_map_html(
 
       L.control.zoom({{ position: 'bottomright' }}).addTo(map);
 
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {{
+      L.tileLayer('https://tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png', {{
         attribution: '&copy; OpenStreetMap contributors',
         noWrap: true,
         bounds: worldBounds
@@ -475,7 +475,20 @@ def generate_map_html(
         populateSelect(destSelect, destSearch.value, destPort);
 
         if (originPort && destPort) {{
-          computeBtn.disabled = false;
+          let baseHref = window.location.href;
+          try {{
+            if (window.top && window.top.location && window.top.location.href) {{
+              baseHref = window.top.location.href;
+            }}
+          }} catch (_) {{}}
+          const targetUrl = new URL(baseHref);
+          targetUrl.searchParams.set('origin', originPort.id);
+          targetUrl.searchParams.set('dest', destPort.id);
+          computeBtn.href = targetUrl.toString();
+          computeBtn.setAttribute('aria-disabled', 'false');
+          computeBtn.style.background = '#2563eb';
+          computeBtn.style.pointerEvents = 'auto';
+
           if (routeSummary && routeSummary.distance_nm &&
               routeSummary.origin_id === originPort.id &&
               routeSummary.dest_id === destPort.id) {{
@@ -488,7 +501,10 @@ def generate_map_html(
               `<span style="color:#64748b;">Click "Compute sea route" to calculate ocean path.</span>`;
           }}
         }} else {{
-          computeBtn.disabled = true;
+          computeBtn.href = '#';
+          computeBtn.setAttribute('aria-disabled', 'true');
+          computeBtn.style.background = '#cbd5e1';
+          computeBtn.style.pointerEvents = 'none';
           resultBox.textContent = 'Select origin and destination ports to compute a route.';
         }}
       }}
@@ -520,12 +536,10 @@ def generate_map_html(
         refreshState();
       }});
 
-      computeBtn.addEventListener('click', () => {{
-        if (!originPort || !destPort) return;
-        const url = new URL(window.top.location.href);
-        url.searchParams.set('origin', originPort.id);
-        url.searchParams.set('dest', destPort.id);
-        window.top.location.href = url.toString();
+      computeBtn.addEventListener('click', (e) => {{
+        if (!originPort || !destPort) {{
+          e.preventDefault();
+        }}
       }});
 
       clearBtn.addEventListener('click', () => {{

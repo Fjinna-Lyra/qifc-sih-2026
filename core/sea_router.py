@@ -218,6 +218,95 @@ def compute_sea_route(
     return result
 
 
+def save_optimization_history(entry: Dict[str, Any]) -> None:
+    """Persists an optimization run summary into SQLite optimization_history."""
+    with _db_lock:
+        conn = _get_cache_conn()
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS optimization_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT,
+                route_label TEXT,
+                distance_nm REAL,
+                algorithm TEXT,
+                cargo_tons REAL,
+                num_solutions INTEGER,
+                min_cost_usd REAL,
+                min_ghg_tons REAL,
+                knee_cii_grade TEXT
+            )
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO optimization_history
+            (created_at, route_label, distance_nm, algorithm, cargo_tons, num_solutions, min_cost_usd, min_ghg_tons, knee_cii_grade)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                entry["created_at"],
+                entry["route_label"],
+                entry["distance_nm"],
+                entry["algorithm"],
+                entry["cargo_tons"],
+                entry["num_solutions"],
+                entry["min_cost_usd"],
+                entry["min_ghg_tons"],
+                entry["knee_cii_grade"],
+            ),
+        )
+        conn.commit()
+        conn.close()
+
+
+def get_optimization_history(limit: int = 15) -> List[Dict[str, Any]]:
+    """Returns recent optimization runs from SQLite."""
+    with _db_lock:
+        conn = _get_cache_conn()
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS optimization_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT,
+                route_label TEXT,
+                distance_nm REAL,
+                algorithm TEXT,
+                cargo_tons REAL,
+                num_solutions INTEGER,
+                min_cost_usd REAL,
+                min_ghg_tons REAL,
+                knee_cii_grade TEXT
+            )
+            """
+        )
+        rows = conn.execute(
+            """
+            SELECT created_at, route_label, distance_nm, algorithm, cargo_tons,
+                   num_solutions, min_cost_usd, min_ghg_tons, knee_cii_grade
+            FROM optimization_history
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        conn.close()
+    keys = [
+        "Timestamp", "Route", "Distance (nm)", "Algorithm", "Cargo (t)",
+        "Pareto Solutions", "Min Cost ($)", "Min GHG (t)", "Knee CII"
+    ]
+    return [dict(zip(keys, r)) for r in rows]
+
+
+def clear_optimization_history() -> None:
+    """Clears stored optimization history."""
+    with _db_lock:
+        conn = _get_cache_conn()
+        conn.execute("DELETE FROM optimization_history")
+        conn.commit()
+        conn.close()
+
+
 def geocode_address(query: str) -> Optional[Dict[str, Any]]:
     """Geocodes an address via OpenStreetMap Nominatim with 1s debounce and SQLite cache."""
     q = query.strip()
@@ -308,3 +397,92 @@ def compute_road_route(
 
     _cache_set(cache_key, result)
     return result
+
+
+def save_optimization_history(entry: Dict[str, Any]) -> None:
+    """Persists an optimization run summary into SQLite optimization_history."""
+    with _db_lock:
+        conn = _get_cache_conn()
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS optimization_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT,
+                route_label TEXT,
+                distance_nm REAL,
+                algorithm TEXT,
+                cargo_tons REAL,
+                num_solutions INTEGER,
+                min_cost_usd REAL,
+                min_ghg_tons REAL,
+                knee_cii_grade TEXT
+            )
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO optimization_history
+            (created_at, route_label, distance_nm, algorithm, cargo_tons, num_solutions, min_cost_usd, min_ghg_tons, knee_cii_grade)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                entry["created_at"],
+                entry["route_label"],
+                entry["distance_nm"],
+                entry["algorithm"],
+                entry["cargo_tons"],
+                entry["num_solutions"],
+                entry["min_cost_usd"],
+                entry["min_ghg_tons"],
+                entry["knee_cii_grade"],
+            ),
+        )
+        conn.commit()
+        conn.close()
+
+
+def get_optimization_history(limit: int = 15) -> List[Dict[str, Any]]:
+    """Returns recent optimization runs from SQLite."""
+    with _db_lock:
+        conn = _get_cache_conn()
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS optimization_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT,
+                route_label TEXT,
+                distance_nm REAL,
+                algorithm TEXT,
+                cargo_tons REAL,
+                num_solutions INTEGER,
+                min_cost_usd REAL,
+                min_ghg_tons REAL,
+                knee_cii_grade TEXT
+            )
+            """
+        )
+        rows = conn.execute(
+            """
+            SELECT created_at, route_label, distance_nm, algorithm, cargo_tons,
+                   num_solutions, min_cost_usd, min_ghg_tons, knee_cii_grade
+            FROM optimization_history
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        conn.close()
+    keys = [
+        "Timestamp", "Route", "Distance (nm)", "Algorithm", "Cargo (t)",
+        "Pareto Solutions", "Min Cost ($)", "Min GHG (t)", "Knee CII"
+    ]
+    return [dict(zip(keys, r)) for r in rows]
+
+
+def clear_optimization_history() -> None:
+    """Clears stored optimization history."""
+    with _db_lock:
+        conn = _get_cache_conn()
+        conn.execute("DELETE FROM optimization_history")
+        conn.commit()
+        conn.close()

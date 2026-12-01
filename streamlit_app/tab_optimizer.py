@@ -8,6 +8,7 @@ _workspace_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _workspace_root not in sys.path:
     sys.path.insert(0, _workspace_root)
 
+from datetime import datetime
 import json
 import streamlit as st
 import pandas as pd
@@ -25,7 +26,14 @@ from core.qiea_optimizer import get_quantum_optimizer
 from core.nsga2_optimizer import get_nsga2_optimizer
 from core.ports_data import GLOBAL_PORTS, PORTS_BY_ID, find_nearest_main_port, haversine_nm
 from core.map_renderer import render_port_map
-from core.sea_router import compute_road_route, compute_sea_route, geocode_address
+from core.sea_router import (
+    clear_optimization_history,
+    compute_road_route,
+    compute_sea_route,
+    geocode_address,
+    get_optimization_history,
+    save_optimization_history,
+)
 
 def render_optimizer_tab():
     st.markdown("## Quantum-Inspired Multi-Objective Fleet Optimizer")
@@ -328,6 +336,30 @@ def render_optimizer_tab():
     with st.spinner("Executing Multi-Objective Optimization..."):
         res = optimizer.optimize(req)
 
+    # Save run to persistent SQLite optimization history (deduped per parameter signature unless button clicked)
+    best_cost = min(s.total_cost_usd for s in res.pareto_front) if res.pareto_front else 0.0
+    min_emiss = min(s.total_ghg_emissions_tons for s in res.pareto_front) if res.pareto_front else 0.0
+    route_label = (
+        f"{custom_origin_name} -> {custom_dest_name}"
+        if selected_route_id == "CUSTOM_MAP" and custom_origin_name and custom_dest_name
+        else MARITIME_ROUTES[selected_route_id]["name"]
+    )
+    dist_val = float(custom_dist_nm or MARITIME_ROUTES.get(selected_route_id, {}).get("distance_nm", 0.0))
+    run_sig = f"{route_label}|{dist_val:.1f}|{req.algorithm}|{cargo_demand}|{pop_size}|{generations}"
+    if run_btn or st.session_state.get("st_opt_last_saved_sig") != run_sig:
+        save_optimization_history({
+            "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "route_label": route_label,
+            "distance_nm": round(dist_val, 1),
+            "algorithm": req.algorithm,
+            "cargo_tons": float(cargo_demand),
+            "num_solutions": res.num_pareto_solutions,
+            "min_cost_usd": round(best_cost, 2),
+            "min_ghg_tons": round(min_emiss, 2),
+            "knee_cii_grade": res.best_compromise_solution.fleet_cii_rating if res.best_compromise_solution else "-",
+        })
+        st.session_state["st_opt_last_saved_sig"] = run_sig
+
     # Metric Banner
     m1, m2, m3, m4 = st.columns(4)
     with m1:
@@ -441,3 +473,18 @@ def render_optimizer_tab():
             mime="application/json",
             key="st_opt_download_json"
         )
+
+    st.markdown("---")
+    h_col1, h_col2 = st.columns([4, 1])
+    with h_col1:
+        st.subheader("Optimization Run History")
+    with h_col2:
+        if st.button("Clear History", key="st_opt_clear_history"):
+            clear_optimization_history()
+            st.rerun()
+
+    history_rows = get_optimization_history(limit=15)
+    if history_rows:
+        st.dataframe(pd.DataFrame(history_rows), use_container_width=True, hide_index=True)
+    else:
+        st.caption("No optimization runs recorded yet.")
