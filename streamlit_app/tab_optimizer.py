@@ -264,12 +264,20 @@ def render_optimizer_tab():
 
         render_port_map(
             ports=filtered_ports,
-            height=560,
+            height=580,
             selected_origin_id=origin_id,
             selected_dest_id=dest_id,
             sea_route_coords=sea_res["geojson"]["geometry"]["coordinates"] if sea_res else None,
             pickup_road_coords=pickup_road["geojson"]["geometry"]["coordinates"] if pickup_road else None,
             delivery_road_coords=delivery_road["geojson"]["geometry"]["coordinates"] if delivery_road else None,
+            route_summary={
+                "origin_id": origin_id,
+                "dest_id": dest_id,
+                "distance_nm": sea_res["distance_nm"],
+                "distance_km": sea_res["distance_km"],
+                "transit_days": sea_res["transit_days"],
+                "speed_knots": sea_res["speed_knots"],
+            } if sea_res else None,
         )
 
         # Per-Leg Breakdown & Disclaimer

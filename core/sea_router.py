@@ -178,8 +178,7 @@ def compute_sea_route(
             pass
 
     feature = sr.searoute(**kwargs)
-    raw_coords = feature["geometry"]["coordinates"]
-    smoothed_coords = _smooth_coords(raw_coords)
+    raw_coords = [[round(c[0], 5), round(c[1], 5)] for c in feature["geometry"]["coordinates"]]
 
     dist_nm = _path_distance_nm(raw_coords)
     if dist_nm <= 0.0:
@@ -205,7 +204,7 @@ def compute_sea_route(
             "type": "Feature",
             "geometry": {
                 "type": "LineString",
-                "coordinates": smoothed_coords,
+                "coordinates": raw_coords,
             },
             "properties": {
                 "distance_nm": dist_nm,
