@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-background text-ink-primary font-sans antialiased overflow-x-hidden;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-medium text-ink-primary;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-maritime-500/70 ring-offset-2 ring-offset-background;
+  }
+}
+
+/* Numeric telemetry alignment */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ink instrument panel primitives */
+.pro-card {
+  @apply bg-card border border-border-subtle rounded-xl shadow-card transition-[border-color,background-color] duration-150 ease-out;
+}
+
+.pro-card-subtle {
+  @apply bg-card-subtle border border-border-subtle rounded-xl;
+}
+
+.pro-card-hover {
+  @apply hover:border-border-active hover:bg-card-hover;
+}
+
+/* Standardized scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0B0D14;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1A1E28;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #2C3344;
+}

@@ -302,6 +302,9 @@ class FleetSolution(BaseModel):
 class OptimizationRequest(BaseModel):
     cargo_demand_tons: float = Field(default=75000.0, description="Total cargo demand to transport in tons", ge=1000.0)
     route_id: str = Field(default="R-01", description="Route key (e.g. R-01 for JNPT to Singapore)")
+    custom_origin: Optional[str] = Field(default=None, description="Custom origin port name from port map selection")
+    custom_destination: Optional[str] = Field(default=None, description="Custom destination port name from port map selection")
+    custom_distance_nm: Optional[float] = Field(default=None, ge=50.0, description="Custom great-circle distance in nautical miles")
     available_vessels: Optional[List[str]] = Field(default=None, description="Subset of vessel IDs to consider")
     allowed_fuels: Optional[List[str]] = Field(default=["HFO", "LNG", "Methanol", "Ammonia", "Hydrogen"])
     enable_shore_power: bool = Field(default=True, description="Allow shore power connection at origin/destination")

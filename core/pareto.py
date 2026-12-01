@@ -3,7 +3,26 @@
 from typing import Any, Dict, List
 import numpy as np
 
-from core.maritime_models import FleetSolution, OptimizationRequest, OptimizationResponse
+from core.maritime_models import FleetSolution, MARITIME_ROUTES, OptimizationRequest, OptimizationResponse
+
+
+def resolve_optimization_route(req: OptimizationRequest) -> Dict[str, Any]:
+    """Returns preset route metadata or builds a custom route from 2-tap port map selection."""
+    if req.custom_distance_nm is not None and req.custom_distance_nm > 0:
+        origin = req.custom_origin or "Custom Origin"
+        dest = req.custom_destination or "Custom Destination"
+        return {
+            "name": f"{origin} to {dest}",
+            "origin": origin,
+            "destination": dest,
+            "distance_nm": float(req.custom_distance_nm),
+            "avg_weather_factor": 1.08,
+            "dominant_weather": "Moderate",
+            "shore_power_avail_origin": req.enable_shore_power,
+            "shore_power_avail_dest": req.enable_shore_power,
+            "grid_carbon_intensity": 0.28,
+        }
+    return MARITIME_ROUTES.get(req.route_id, MARITIME_ROUTES["R-01"])
 
 
 def fast_non_dominated_sort(costs: np.ndarray, emissions: np.ndarray) -> List[List[int]]:

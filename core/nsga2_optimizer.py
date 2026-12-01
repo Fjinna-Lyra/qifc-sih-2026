@@ -14,7 +14,7 @@ from core.maritime_models import (
     OptimizationRequest,
     OptimizationResponse
 )
-from core.pareto import build_optimization_response
+from core.pareto import build_optimization_response, resolve_optimization_route
 from core.qiea_optimizer import QuantumFleetOptimizer
 
 class NSGA2FleetOptimizer:
@@ -142,7 +142,7 @@ class NSGA2FleetOptimizer:
             candidate_pool = CANDIDATE_VESSELS
             
         allowed_fuels = req.allowed_fuels or list(FUEL_PROPERTIES.keys())
-        route = MARITIME_ROUTES.get(req.route_id, MARITIME_ROUTES["R-01"])
+        route = resolve_optimization_route(req)
         
         n_bits, mapping = self.qiea_helper._encode_problem_structure(candidate_pool, allowed_fuels)
         
