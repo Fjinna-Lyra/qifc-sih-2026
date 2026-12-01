@@ -161,6 +161,19 @@ export default function PortMapSelector({
         map.getContainer().style.cursor = '';
         marker.setRadius(getMarkerStyle(p).radius);
       });
+      marker.on('click', () => {
+        setPanelOpen(true);
+        if (!originId) {
+          onSelectRoute(p.id, null, null);
+        } else if (!destId) {
+          if (p.id !== originId) {
+            onSelectRoute(originId, p.id, null);
+          }
+        } else {
+          // 3rd click starts over: new origin, clear destination
+          onSelectRoute(p.id, null, null);
+        }
+      });
 
       marker.bindPopup(`
         <div style="min-width:190px; font-size:12px; color:#0f172a;">
@@ -291,6 +304,9 @@ export default function PortMapSelector({
           }`}
         >
           <div className="space-y-2">
+            <p className="text-[11px] text-slate-500">
+              Tap a port to set origin, tap another to set destination.
+            </p>
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">Origin port</label>
               <input
