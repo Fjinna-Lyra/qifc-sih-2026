@@ -60,9 +60,9 @@ def generate_map_html(
         height: 100%;
         background: #b8dce0;
       }}
-      /* Soft teal water & pale off-white land on CARTO Positron */
+      /* Muted light OSM style (pale land + soft teal water, zero API key) */
       .leaflet-tile-pane {{
-        filter: sepia(8%) hue-rotate(142deg) saturate(135%) brightness(102%) contrast(98%);
+        filter: saturate(48%) brightness(105%) contrast(92%) hue-rotate(-6deg);
       }}
       /* Bottom-right white rounded zoom group */
       .leaflet-control-zoom {{
@@ -320,8 +320,8 @@ def generate_map_html(
 
       L.control.zoom({{ position: 'bottomright' }}).addTo(map);
 
-      L.tileLayer('https://{{s}}.basemaps.cartocdn.com/light_all/{{z}}/{{x}}/{{y}}{{r}}.png', {{
-        attribution: 'Leaflet | &copy; OpenStreetMap contributors',
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {{
+        attribution: '&copy; OpenStreetMap contributors',
         noWrap: true,
         bounds: worldBounds
       }}).addTo(map);

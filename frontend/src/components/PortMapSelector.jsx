@@ -107,8 +107,8 @@ export default function PortMapSelector({
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      attribution: 'Leaflet | &copy; OpenStreetMap contributors',
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
       noWrap: true,
       bounds: worldBounds,
     }).addTo(map);
@@ -236,7 +236,7 @@ export default function PortMapSelector({
     <div className="relative w-full h-[560px] rounded-2xl overflow-hidden border border-slate-200 bg-[#b8dce0]">
       <style>{`
         .cargoes-map .leaflet-tile-pane {
-          filter: sepia(8%) hue-rotate(142deg) saturate(135%) brightness(102%) contrast(98%);
+          filter: saturate(48%) brightness(105%) contrast(92%) hue-rotate(-6deg);
         }
         .cargoes-map .leaflet-control-zoom {
           border: 1px solid #e2e8f0 !important;
