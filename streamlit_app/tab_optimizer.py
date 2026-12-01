@@ -78,17 +78,20 @@ def handle_map_click(map_data, ports_by_code, filtered_codes) -> bool:
     cur_dest = st.session_state.get("dest_unlocode")
 
     if not cur_orig:
-        st.session_state["origin_unlocode"] = clicked_code
+        st.session_state["pending_origin_unlocode"] = clicked_code
+        st.session_state["pending_dest_unlocode"] = None
     elif not cur_dest:
         if clicked_code == cur_orig:
             return False
-        st.session_state["dest_unlocode"] = clicked_code
+        st.session_state["pending_origin_unlocode"] = cur_orig
+        st.session_state["pending_dest_unlocode"] = clicked_code
         st.session_state["fit_route_once"] = True
     else:
         # 3rd click starts over: new origin, clear destination
-        st.session_state["origin_unlocode"] = clicked_code
-        st.session_state["dest_unlocode"] = None
+        st.session_state["pending_origin_unlocode"] = clicked_code
+        st.session_state["pending_dest_unlocode"] = None
 
+    st.session_state["pending_has_update"] = True
     return True
 
 
@@ -130,6 +133,9 @@ def render_optimizer_tab():
         st.session_state["st_opt_show_map"] = False
     if "pending_tier_filter" in st.session_state:
         st.session_state["st_opt_tier_filter"] = st.session_state.pop("pending_tier_filter")
+    if st.session_state.pop("pending_has_update", False):
+        st.session_state["origin_unlocode"] = st.session_state.pop("pending_origin_unlocode", None)
+        st.session_state["dest_unlocode"] = st.session_state.pop("pending_dest_unlocode", None)
     if "origin_unlocode" not in st.session_state:
         st.session_state["origin_unlocode"] = "CNSHA"
     if "dest_unlocode" not in st.session_state:
