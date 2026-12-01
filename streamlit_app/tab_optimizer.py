@@ -70,9 +70,9 @@ def handle_map_click(map_data, ports_by_code, filtered_codes) -> bool:
 
     st.session_state["last_processed_click"] = click_sig
 
-    # Switch Port Filter to All Seaports if clicked port isn't in the active filter
+    # Switch Port Filter to All Seaports on next rerun if clicked port isn't in active filter
     if clicked_code not in filtered_codes:
-        st.session_state["st_opt_tier_filter"] = f"All Seaports ({len(GLOBAL_PORTS):,})"
+        st.session_state["pending_tier_filter"] = f"All Seaports ({len(GLOBAL_PORTS):,})"
 
     cur_orig = st.session_state.get("origin_unlocode")
     cur_dest = st.session_state.get("dest_unlocode")
@@ -128,6 +128,8 @@ def render_optimizer_tab():
 
     if "st_opt_show_map" not in st.session_state:
         st.session_state["st_opt_show_map"] = False
+    if "pending_tier_filter" in st.session_state:
+        st.session_state["st_opt_tier_filter"] = st.session_state.pop("pending_tier_filter")
     if "origin_unlocode" not in st.session_state:
         st.session_state["origin_unlocode"] = "CNSHA"
     if "dest_unlocode" not in st.session_state:
