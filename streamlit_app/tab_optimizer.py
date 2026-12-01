@@ -20,6 +20,9 @@ from core.maritime_models import (
 )
 from core.qiea_optimizer import get_quantum_optimizer
 from core.nsga2_optimizer import get_nsga2_optimizer
+from core.qpso_optimizer import get_qpso_optimizer
+from core.hybrid_optimizer import get_hybrid_optimizer
+from core.carbon_economics import build_crossover_chart, compute_voyage_fuel_economics
 from core.ports_data import GLOBAL_PORTS, PORTS_BY_UNLOCODE, haversine_nm
 from core.map_renderer import build_map, extract_unlocode_from_tooltip
 from core.sea_router import (
@@ -217,10 +220,27 @@ def render_optimizer_tab():
 
         algo_choice = st.selectbox(
             "Optimization Engine:", 
-            ["QIEA (Quantum-Inspired)", "NSGA-II (Classical Baseline)"], 
+            [
+                "QIEA (Quantum-Inspired)",
+                "QPSO (Quantum-Behaved PSO)",
+                "Hybrid QIEA-QPSO",
+                "NSGA-II (Classical Baseline)",
+            ], 
             index=0,
             key="st_opt_algo"
         )
+
+        # Carbon Tax Toggle + Slider + Number Box
+        carbon_tax_on = st.checkbox("Carbon tax ($/t CO2)", value=False, key="st_opt_carbon_on")
+        if carbon_tax_on:
+            ct1, ct2 = st.columns([2, 1])
+            with ct1:
+                tax_slider = st.slider("Tax ($/t CO2):", 0.0, 400.0, 85.0, step=5.0, key="st_opt_tax_slider")
+            with ct2:
+                carbon_tax_val = st.number_input("Exact $/t:", min_value=0.0, max_value=2000.0, value=float(tax_slider), step=5.0, key="st_opt_tax_num")
+        else:
+            carbon_tax_val = 0.0
+        st.session_state["shared_carbon_tax"] = float(carbon_tax_val)
 
     with c3:
         st.markdown("#### 3. Hyperparameters")
@@ -228,6 +248,16 @@ def render_optimizer_tab():
         generations = st.slider("Evolutionary Generations:", 15, 100, 40, step=5, key="st_opt_gens")
         rotation_angle_deg = st.slider("Quantum Rotation Angle (deg):", 1.0, 15.0, 9.0, step=0.5, key="st_opt_rot")
         rotation_angle_rad = np.radians(rotation_angle_deg)
+        alpha_start = 1.0
+        alpha_end = 0.5
+        split_ratio = 0.5
+        if "QPSO" in algo_choice or "Hybrid" in algo_choice:
+            alpha_start = st.slider("QPSO Alpha Start:", 0.6, 1.5, 1.0, step=0.1, key="st_opt_alpha_s")
+            alpha_end = st.slider("QPSO Alpha End:", 0.2, 0.9, 0.5, step=0.1, key="st_opt_alpha_e")
+        if "Hybrid" in algo_choice:
+            split_ratio = st.slider("Hybrid QIEA Split Ratio:", 0.2, 0.8, 0.5, step=0.1, key="st_opt_split")
+
+    st.caption("QIEA, QPSO and the hybrid are quantum-inspired classical algorithms, not quantum hardware.")
 
     # Bidirectional Folium Seaports Map & Sea Route Planner
     if st.session_state.get("st_opt_show_map", False):
@@ -331,6 +361,13 @@ def render_optimizer_tab():
     st.markdown("---")
     st.markdown("### Pareto Optimization Results")
 
+    algo_key = (
+        "HYBRID" if "Hybrid" in algo_choice
+        else "QPSO" if "QPSO" in algo_choice
+        else "QIEA" if "QIEA" in algo_choice
+        else "NSGA2"
+    )
+
     req = OptimizationRequest(
         cargo_demand_tons=float(cargo_demand),
         route_id="R-01" if selected_route_id == "CUSTOM_MAP" else selected_route_id,
@@ -342,10 +379,18 @@ def render_optimizer_tab():
         pop_size=pop_size,
         generations=generations,
         rotation_angle=rotation_angle_rad,
-        algorithm="QIEA" if "QIEA" in algo_choice else "NSGA2"
+        carbon_tax_per_ton=float(carbon_tax_val),
+        alpha_start=float(alpha_start),
+        alpha_end=float(alpha_end),
+        split_ratio=float(split_ratio),
+        algorithm=algo_key,
     )
-    
-    if "QIEA" in algo_choice:
+
+    if algo_key == "HYBRID":
+        optimizer = get_hybrid_optimizer()
+    elif algo_key == "QPSO":
+        optimizer = get_qpso_optimizer()
+    elif algo_key == "QIEA":
         optimizer = get_quantum_optimizer()
     else:
         optimizer = get_nsga2_optimizer()
@@ -490,6 +535,27 @@ def render_optimizer_tab():
             mime="application/json",
             key="st_opt_download_json"
         )
+
+    st.markdown("---")
+    st.subheader(f"Green-Fuel Carbon Tax Crossover ({dist_val:,.0f} nm Route)")
+    st.plotly_chart(
+        build_crossover_chart(distance_nm=dist_val, carbon_tax_per_ton=float(carbon_tax_val)),
+        use_container_width=True,
+    )
+    econ_rows = compute_voyage_fuel_economics(distance_nm=dist_val, carbon_tax_per_ton=float(carbon_tax_val))
+    econ_table = [
+        {
+            "Fuel": r["fuel"],
+            "Cost at Current Tax ($)": f"${r['cost_at_tax_usd']:,.0f}",
+            "CO2 Emissions (t, WtW)": f"{r['co2_tons']:,.1f}",
+            "Crossover Tax vs HFO ($/t CO2)": (
+                "Baseline" if r["fuel"] == "HFO"
+                else (f"${r['crossover_tax_usd_per_t']:,.1f}/t" if r["crossover_tax_usd_per_t"] is not None else "No crossover")
+            ),
+        }
+        for r in econ_rows
+    ]
+    st.dataframe(pd.DataFrame(econ_table), use_container_width=True, hide_index=True)
 
     st.markdown("---")
     h_col1, h_col2 = st.columns([4, 1])

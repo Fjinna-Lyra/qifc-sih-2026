@@ -260,11 +260,18 @@ def optimize_fleet(req: OptimizationRequest) -> OptimizationResponse:
     Minimizes Operational Cost ($) and Lifecycle GHG Emissions (tons CO2-eq) subject to cargo demand and CII bounds.
     """
     try:
-        if req.algorithm.upper() == "NSGA2":
+        algo = req.algorithm.upper()
+        if algo == "NSGA2":
             optimizer = get_nsga2_optimizer()
+        elif algo == "QPSO":
+            from core.qpso_optimizer import get_qpso_optimizer
+            optimizer = get_qpso_optimizer()
+        elif algo in ("HYBRID", "HYBRID_QIEA_QPSO"):
+            from core.hybrid_optimizer import get_hybrid_optimizer
+            optimizer = get_hybrid_optimizer()
         else:
             optimizer = get_quantum_optimizer()
-            
+
         return optimizer.optimize(req)
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Optimization error: {str(e)}")
