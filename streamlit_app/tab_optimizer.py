@@ -3,11 +3,6 @@ Streamlit Dashboard - Quantum Fleet Optimizer Tab
 Directly utilizes /core optimization algorithms (QIEA, NSGA-II).
 """
 
-import sys, os
-_workspace_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _workspace_root not in sys.path:
-    sys.path.insert(0, _workspace_root)
-
 from datetime import datetime
 import json
 import streamlit as st
@@ -15,6 +10,7 @@ import pandas as pd
 import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
+from streamlit_folium import st_folium
 
 from core.maritime_models import (
     CANDIDATE_VESSELS, 
@@ -24,14 +20,99 @@ from core.maritime_models import (
 )
 from core.qiea_optimizer import get_quantum_optimizer
 from core.nsga2_optimizer import get_nsga2_optimizer
-from core.ports_data import GLOBAL_PORTS, PORTS_BY_ID, haversine_nm
-from core.map_renderer import render_port_map
+from core.ports_data import GLOBAL_PORTS, PORTS_BY_UNLOCODE, haversine_nm
+from core.map_renderer import build_map, extract_unlocode_from_tooltip
 from core.sea_router import (
     clear_optimization_history,
     compute_sea_route,
     get_optimization_history,
     save_optimization_history,
 )
+
+
+@st.cache_data(show_spinner=False)
+def compute_route(origin_unlocode: str, dest_unlocode: str, speed_knots: float = 14.0):
+    """Cached sea route lookup keyed by (origin_unlocode, dest_unlocode, speed_knots)."""
+    orig = PORTS_BY_UNLOCODE.get(origin_unlocode)
+    dest = PORTS_BY_UNLOCODE.get(dest_unlocode)
+    if not orig or not dest or origin_unlocode == dest_unlocode:
+        return None
+    return compute_sea_route(orig, dest, speed_knots=speed_knots)
+
+
+def handle_map_click(map_data, ports_by_code, filtered_codes) -> bool:
+    """
+    Processes a st_folium marker click and updates st.session_state.
+    Returns True if state changed and a rerun is needed.
+    """
+    if not map_data:
+        return False
+
+    # Persist current pan/zoom so the map never jumps back on rerun
+    if map_data.get("center"):
+        c = map_data["center"]
+        st.session_state["map_center"] = [c["lat"], c["lng"]]
+    if map_data.get("zoom") is not None:
+        st.session_state["map_zoom"] = int(map_data["zoom"])
+
+    tooltip = map_data.get("last_object_clicked_tooltip")
+    clicked_pt = map_data.get("last_object_clicked")
+    if not tooltip:
+        return False
+
+    click_sig = (tooltip, clicked_pt.get("lat") if clicked_pt else None, clicked_pt.get("lng") if clicked_pt else None)
+    if click_sig == st.session_state.get("last_processed_click"):
+        return False
+
+    clicked_code = extract_unlocode_from_tooltip(tooltip)
+    if not clicked_code or clicked_code not in ports_by_code:
+        return False
+
+    st.session_state["last_processed_click"] = click_sig
+
+    # Switch Port Filter to All Seaports if clicked port isn't in the active filter
+    if clicked_code not in filtered_codes:
+        st.session_state["st_opt_tier_filter"] = f"All Seaports ({len(GLOBAL_PORTS):,})"
+
+    cur_orig = st.session_state.get("origin_unlocode")
+    cur_dest = st.session_state.get("dest_unlocode")
+
+    if not cur_orig:
+        st.session_state["origin_unlocode"] = clicked_code
+    elif not cur_dest:
+        if clicked_code == cur_orig:
+            return False
+        st.session_state["dest_unlocode"] = clicked_code
+        st.session_state["fit_route_once"] = True
+    else:
+        # 3rd click starts over: new origin, clear destination
+        st.session_state["origin_unlocode"] = clicked_code
+        st.session_state["dest_unlocode"] = None
+
+    return True
+
+
+def sync_selectboxes(filtered_codes, ports_by_code):
+    """Renders Origin & Destination selectboxes bound to st.session_state."""
+    options = [None] + list(filtered_codes)
+    for key in ("origin_unlocode", "dest_unlocode"):
+        val = st.session_state.get(key)
+        if val is not None and val not in options and val in ports_by_code:
+            options.append(val)
+
+    def _fmt(code):
+        if code is None:
+            return "— Select port —"
+        p = ports_by_code[code]
+        return f"{p['name']} ({code}) · {p['country']}"
+
+    col1, col2 = st.columns(2)
+    with col1:
+        st.selectbox("Tap 1 — Origin Port:", options, format_func=_fmt, key="origin_unlocode")
+    with col2:
+        st.selectbox("Tap 2 — Destination Port:", options, format_func=_fmt, key="dest_unlocode")
+
+    return st.session_state.get("origin_unlocode"), st.session_state.get("dest_unlocode")
 
 def render_optimizer_tab():
     st.markdown("## Quantum-Inspired Multi-Objective Fleet Optimizer")
@@ -45,21 +126,16 @@ def render_optimizer_tab():
     st.markdown("---")
     st.markdown("### Optimization Controls & Scenario Setup")
 
-    # Sync 2-tap port selection from URL query params if clicked on the Leaflet Port Map
-    qp_origin = st.query_params.get("origin")
-    qp_dest = st.query_params.get("dest")
-    if qp_origin in PORTS_BY_ID and qp_dest in PORTS_BY_ID and qp_origin != qp_dest:
-        st.session_state["st_opt_origin_port"] = qp_origin
-        st.session_state["st_opt_dest_port"] = qp_dest
-        st.session_state["st_opt_route"] = "CUSTOM_MAP"
-        st.session_state["st_opt_show_map"] = True
-
     if "st_opt_show_map" not in st.session_state:
         st.session_state["st_opt_show_map"] = False
-    if "st_opt_origin_port" not in st.session_state:
-        st.session_state["st_opt_origin_port"] = "CN-SHA"
-    if "st_opt_dest_port" not in st.session_state:
-        st.session_state["st_opt_dest_port"] = "NL-RTM"
+    if "origin_unlocode" not in st.session_state:
+        st.session_state["origin_unlocode"] = "CNSHA"
+    if "dest_unlocode" not in st.session_state:
+        st.session_state["dest_unlocode"] = "NLRTM"
+    if "map_center" not in st.session_state:
+        st.session_state["map_center"] = [20.0, 15.0]
+    if "map_zoom" not in st.session_state:
+        st.session_state["map_zoom"] = 2
 
     def _toggle_map_callback():
         next_state = not st.session_state.get("st_opt_show_map", False)
@@ -72,7 +148,7 @@ def render_optimizer_tab():
     with c1:
         st.markdown("#### 1. Voyage & Route")
         route_options = ["CUSTOM_MAP"] + list(MARITIME_ROUTES.keys())
-        route_labels = {"CUSTOM_MAP": "Open Port Map (500 Ports — 2-Tap Selector)"}
+        route_labels = {"CUSTOM_MAP": "Open Port Map (2-Tap Selector)"}
         route_labels.update({k: f"{v['name']} ({v['distance_nm']} nm)" for k, v in MARITIME_ROUTES.items()})
 
         selected_route_id = st.selectbox(
@@ -84,7 +160,7 @@ def render_optimizer_tab():
         )
 
         st.button(
-            "Close Port Map" if st.session_state["st_opt_show_map"] else "Open Port Map (500 Ports)",
+            "Close Port Map" if st.session_state["st_opt_show_map"] else "Open Port Map",
             key="st_opt_toggle_map",
             use_container_width=True,
             on_click=_toggle_map_callback,
@@ -96,12 +172,15 @@ def render_optimizer_tab():
 
         if selected_route_id == "CUSTOM_MAP":
             st.session_state["st_opt_show_map"] = True
-            o_port = PORTS_BY_ID.get(st.session_state["st_opt_origin_port"], GLOBAL_PORTS[0])
-            d_port = PORTS_BY_ID.get(st.session_state["st_opt_dest_port"], GLOBAL_PORTS[1])
-            custom_origin_name = f"{o_port['name']} ({o_port['country']})"
-            custom_dest_name = f"{d_port['name']} ({d_port['country']})"
-            custom_dist_nm = max(50.0, haversine_nm(o_port["lat"], o_port["lng"], d_port["lat"], d_port["lng"]))
-            st.caption(f"Origin: {o_port['name']} -> Dest: {d_port['name']} ({custom_dist_nm:,.1f} nm)")
+            o_port = PORTS_BY_UNLOCODE.get(st.session_state.get("origin_unlocode") or "")
+            d_port = PORTS_BY_UNLOCODE.get(st.session_state.get("dest_unlocode") or "")
+            if o_port and d_port:
+                custom_origin_name = f"{o_port['name']} ({o_port['country']})"
+                custom_dest_name = f"{d_port['name']} ({d_port['country']})"
+                custom_dist_nm = max(50.0, haversine_nm(o_port["lat"], o_port["lng"], d_port["lat"], d_port["lng"]))
+                st.caption(f"Origin: {o_port['name']} -> Dest: {d_port['name']} ({custom_dist_nm:,.1f} nm)")
+            else:
+                st.caption("Select Origin & Destination ports on the map below.")
         else:
             route_meta = MARITIME_ROUTES[selected_route_id]
             st.caption(f"Origin: {route_meta['origin']} -> Dest: {route_meta['destination']}")
@@ -142,17 +221,28 @@ def render_optimizer_tab():
         rotation_angle_deg = st.slider("Quantum Rotation Angle (deg):", 1.0, 15.0, 9.0, step=0.5, key="st_opt_rot")
         rotation_angle_rad = np.radians(rotation_angle_deg)
 
-    # Integrated Leaflet Port Map & Door-to-Door Shipment Planner
+    # Bidirectional Folium Seaports Map & Sea Route Planner
     if st.session_state.get("st_opt_show_map", False):
         st.markdown("---")
         st.markdown("### Global Seaports Map & Sea Route Planner")
 
-        tier_filter = st.radio(
-            "Port Filter:",
-            [f"All Seaports ({len(GLOBAL_PORTS):,})", "Main / Large Ports", "Medium Ports"],
-            horizontal=True,
-            key="st_opt_tier_filter",
-        )
+        def _clear_selection_callback():
+            st.session_state["origin_unlocode"] = None
+            st.session_state["dest_unlocode"] = None
+            st.session_state["fit_route_once"] = False
+
+        f_col1, f_col2 = st.columns([4, 1])
+        with f_col1:
+            tier_filter = st.radio(
+                "Port Filter:",
+                [f"All Seaports ({len(GLOBAL_PORTS):,})", "Main / Large Ports", "Medium Ports"],
+                horizontal=True,
+                index=1,
+                key="st_opt_tier_filter",
+            )
+        with f_col2:
+            st.button("Clear selection", on_click=_clear_selection_callback, use_container_width=True, key="st_opt_clear_ports")
+
         if tier_filter.startswith("Main"):
             filtered_ports = [p for p in GLOBAL_PORTS if p.get("isMainPort")]
         elif tier_filter.startswith("Medium"):
@@ -160,71 +250,58 @@ def render_optimizer_tab():
         else:
             filtered_ports = GLOBAL_PORTS
 
-        filtered_ids = [p["id"] for p in filtered_ports]
+        filtered_codes = [p["unlocode"] for p in filtered_ports]
         vessel_speed = 14.0
 
-        p_col1, p_col2, p_col3 = st.columns([2, 2, 1])
-        with p_col1:
-            if st.session_state["st_opt_origin_port"] not in filtered_ids and filtered_ids:
-                st.session_state["st_opt_origin_port"] = filtered_ids[0]
-            origin_id = st.selectbox(
-                "Tap 1 — Origin Port:",
-                filtered_ids,
-                format_func=lambda pid: f"{PORTS_BY_ID[pid]['name']} ({PORTS_BY_ID[pid].get('unlocode', pid)}) · {PORTS_BY_ID[pid]['country']}",
-                key="st_opt_origin_port",
-            )
-        with p_col2:
-            if st.session_state["st_opt_dest_port"] not in filtered_ids and len(filtered_ids) > 1:
-                st.session_state["st_opt_dest_port"] = filtered_ids[1]
-            dest_id = st.selectbox(
-                "Tap 2 — Destination Port:",
-                filtered_ids,
-                format_func=lambda pid: f"{PORTS_BY_ID[pid]['name']} ({PORTS_BY_ID[pid].get('unlocode', pid)}) · {PORTS_BY_ID[pid]['country']}",
-                key="st_opt_dest_port",
-            )
-
-        op = PORTS_BY_ID[origin_id]
-        dp = PORTS_BY_ID[dest_id]
+        s_col, m_col = st.columns([4, 1])
+        with s_col:
+            origin_code, dest_code = sync_selectboxes(filtered_codes, PORTS_BY_UNLOCODE)
 
         sea_res = None
-        try:
-            sea_res = compute_sea_route(
-                op,
-                dp,
-                speed_knots=float(vessel_speed),
-            )
-        except Exception as e:
-            st.error(f"Sea routing failed: {e}")
+        if origin_code and dest_code and origin_code != dest_code:
+            try:
+                sea_res = compute_route(origin_code, dest_code, speed_knots=float(vessel_speed))
+            except Exception as e:
+                st.error(f"Sea routing failed: {e}")
 
-        with p_col3:
+        with m_col:
             if sea_res:
                 st.metric("Sea Route", f"{sea_res['distance_nm']:,.0f} nm", f"{sea_res['transit_days']} days")
             else:
-                dist_preview = haversine_nm(op["lat"], op["lng"], dp["lat"], dp["lng"])
-                st.metric("Direct", f"{dist_preview:,.0f} nm")
+                st.metric("Sea Route", "—", "Select 2 ports")
 
-        custom_origin_name = f"{op['name']} ({op['country']})"
-        custom_dest_name = f"{dp['name']} ({dp['country']})"
-        custom_dist_nm = max(50.0, sea_res["distance_nm"] if sea_res else haversine_nm(op["lat"], op["lng"], dp["lat"], dp["lng"]))
+        op = PORTS_BY_UNLOCODE.get(origin_code) if origin_code else None
+        dp = PORTS_BY_UNLOCODE.get(dest_code) if dest_code else None
+        if op and dp:
+            custom_origin_name = f"{op['name']} ({op['country']})"
+            custom_dest_name = f"{dp['name']} ({dp['country']})"
+            custom_dist_nm = max(50.0, sea_res["distance_nm"] if sea_res else haversine_nm(op["lat"], op["lng"], dp["lat"], dp["lng"]))
 
-        render_port_map(
+        st.caption("Tap a port to set origin, tap another to set destination.")
+
+        fit_once = bool(st.session_state.pop("fit_route_once", False))
+        fmap = build_map(
             ports=filtered_ports,
-            height=580,
-            selected_origin_id=origin_id,
-            selected_dest_id=dest_id,
+            origin_unlocode=origin_code,
+            dest_unlocode=dest_code,
             sea_route_coords=sea_res["geojson"]["geometry"]["coordinates"] if sea_res else None,
-            route_summary={
-                "origin_id": origin_id,
-                "dest_id": dest_id,
-                "distance_nm": sea_res["distance_nm"],
-                "distance_km": sea_res["distance_km"],
-                "transit_days": sea_res["transit_days"],
-                "speed_knots": sea_res["speed_knots"],
-            } if sea_res else None,
+            center=st.session_state.get("map_center", [20.0, 15.0]),
+            zoom=st.session_state.get("map_zoom", 2),
+            fit_route_bounds=fit_once,
         )
 
-        # Per-Leg Breakdown & Disclaimer
-        if sea_res:
+        map_data = st_folium(
+            fmap,
+            width=None,
+            height=540,
+            key="seaport_folium_map",
+            returned_objects=["last_object_clicked_tooltip", "last_object_clicked", "center", "zoom"],
+        )
+
+        if handle_map_click(map_data, PORTS_BY_UNLOCODE, filtered_codes):
+            st.rerun()
+
+        if sea_res and op and dp:
             straits_str = ", ".join(sea_res["straits_passed"]) if sea_res["straits_passed"] else "Open Ocean"
             st.dataframe(
                 pd.DataFrame([{
