@@ -420,6 +420,16 @@ def generate_map_html(
           map.getContainer().style.cursor = '';
           marker.setRadius(getMarkerStyle(p).radius);
         }});
+        marker.on('click', () => {{
+          if (!originPort || (originPort && destPort)) {{
+            originPort = p;
+            destPort = null;
+          }} else if (p.id !== originPort.id) {{
+            destPort = p;
+          }}
+          setPanelOpen(true);
+          refreshState();
+        }});
 
         marker.bindPopup(`
           <div style="min-width:190px; font-size:12px;">
@@ -475,9 +485,9 @@ def generate_map_html(
         populateSelect(destSelect, destSearch.value, destPort);
 
         if (originPort && destPort) {{
-          let baseHref = window.location.href;
+          let baseHref = document.referrer || 'http://localhost:8501/';
           try {{
-            if (window.top && window.top.location && window.top.location.href) {{
+            if (window.top && window.top.location && window.top.location.href && !window.top.location.href.startsWith('about:')) {{
               baseHref = window.top.location.href;
             }}
           }} catch (_) {{}}

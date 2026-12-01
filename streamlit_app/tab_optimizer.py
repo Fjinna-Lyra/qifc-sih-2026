@@ -24,13 +24,11 @@ from core.maritime_models import (
 )
 from core.qiea_optimizer import get_quantum_optimizer
 from core.nsga2_optimizer import get_nsga2_optimizer
-from core.ports_data import GLOBAL_PORTS, PORTS_BY_ID, find_nearest_main_port, haversine_nm
+from core.ports_data import GLOBAL_PORTS, PORTS_BY_ID, haversine_nm
 from core.map_renderer import render_port_map
 from core.sea_router import (
     clear_optimization_history,
-    compute_road_route,
     compute_sea_route,
-    geocode_address,
     get_optimization_history,
     save_optimization_history,
 )
@@ -163,51 +161,15 @@ def render_optimizer_tab():
             filtered_ports = GLOBAL_PORTS
 
         filtered_ids = [p["id"] for p in filtered_ports]
+        vessel_speed = 14.0
 
-        # Door-to-door Plan Shipment Inputs
-        d1, d2, d3 = st.columns([2, 2, 1])
-        with d1:
-            pickup_addr = st.text_input("Pickup Address (optional — auto-selects nearest main port):", key="st_opt_pickup")
-        with d2:
-            delivery_addr = st.text_input("Delivery Address (optional — auto-selects nearest main port):", key="st_opt_delivery")
-        with d3:
-            vessel_speed = st.number_input("Vessel Speed (kts):", min_value=8.0, max_value=26.0, value=14.0, step=1.0, key="st_opt_speed")
-
-        r1, r2, r3, r4 = st.columns(4)
+        r1, r2, r3 = st.columns(3)
         with r1:
             avoid_suez = st.checkbox("Avoid Suez Canal", value=False, key="st_opt_avoid_suez")
         with r2:
             avoid_panama = st.checkbox("Avoid Panama Canal", value=False, key="st_opt_avoid_panama")
         with r3:
             avoid_malacca = st.checkbox("Avoid Strait of Malacca", value=False, key="st_opt_avoid_malacca")
-        with r4:
-            include_rail = st.checkbox("Include Rail Estimate", value=False, key="st_opt_rail")
-
-        pickup_geo = None
-        delivery_geo = None
-        if pickup_addr.strip():
-            try:
-                pickup_geo = geocode_address(pickup_addr.strip())
-                if pickup_geo:
-                    nearest_orig = find_nearest_main_port(pickup_geo["lat"], pickup_geo["lng"])
-                    if nearest_orig and nearest_orig["id"] in filtered_ids:
-                        st.session_state["st_opt_origin_port"] = nearest_orig["id"]
-                else:
-                    st.warning(f"Could not geocode pickup address: '{pickup_addr}'")
-            except Exception as e:
-                st.warning(f"Pickup geocoding failed: {e}")
-
-        if delivery_addr.strip():
-            try:
-                delivery_geo = geocode_address(delivery_addr.strip())
-                if delivery_geo:
-                    nearest_dest = find_nearest_main_port(delivery_geo["lat"], delivery_geo["lng"])
-                    if nearest_dest and nearest_dest["id"] in filtered_ids:
-                        st.session_state["st_opt_dest_port"] = nearest_dest["id"]
-                else:
-                    st.warning(f"Could not geocode delivery address: '{delivery_addr}'")
-            except Exception as e:
-                st.warning(f"Delivery geocoding failed: {e}")
 
         p_col1, p_col2, p_col3 = st.columns([2, 2, 1])
         with p_col1:
@@ -233,8 +195,6 @@ def render_optimizer_tab():
         dp = PORTS_BY_ID[dest_id]
 
         sea_res = None
-        pickup_road = None
-        delivery_road = None
         try:
             sea_res = compute_sea_route(
                 op,
@@ -246,18 +206,6 @@ def render_optimizer_tab():
             )
         except Exception as e:
             st.error(f"Sea routing failed: {e}")
-
-        if pickup_geo:
-            try:
-                pickup_road = compute_road_route(pickup_geo["lat"], pickup_geo["lng"], op["lat"], op["lng"], include_rail_estimate=include_rail)
-            except Exception as e:
-                st.warning(f"Pickup road leg unavailable: {e}")
-
-        if delivery_geo:
-            try:
-                delivery_road = compute_road_route(dp["lat"], dp["lng"], delivery_geo["lat"], delivery_geo["lng"], include_rail_estimate=include_rail)
-            except Exception as e:
-                st.warning(f"Delivery road leg unavailable: {e}")
 
         with p_col3:
             if sea_res:
@@ -276,8 +224,6 @@ def render_optimizer_tab():
             selected_origin_id=origin_id,
             selected_dest_id=dest_id,
             sea_route_coords=sea_res["geojson"]["geometry"]["coordinates"] if sea_res else None,
-            pickup_road_coords=pickup_road["geojson"]["geometry"]["coordinates"] if pickup_road else None,
-            delivery_road_coords=delivery_road["geojson"]["geometry"]["coordinates"] if delivery_road else None,
             route_summary={
                 "origin_id": origin_id,
                 "dest_id": dest_id,
@@ -289,22 +235,19 @@ def render_optimizer_tab():
         )
 
         # Per-Leg Breakdown & Disclaimer
-        if sea_res or pickup_road or delivery_road:
-            legs = []
-            if pickup_road:
-                legs.append({"Leg": "Pickup -> Origin Port", "Mode": "Truck (OSRM)", "Distance": f"{pickup_road['distance_km']} km", "Est. Time": f"{pickup_road['duration_hours']} hrs", "Passages": "-"})
-                if include_rail and "rail_estimate" in pickup_road:
-                    re_leg = pickup_road["rail_estimate"]
-                    legs.append({"Leg": "Pickup Rail Alt", "Mode": re_leg["mode"], "Distance": f"{re_leg['distance_km']} km", "Est. Time": f"{re_leg['duration_hours']} hrs", "Passages": "-"})
-            if sea_res:
-                straits_str = ", ".join(sea_res["straits_passed"]) if sea_res["straits_passed"] else "Open Ocean"
-                legs.append({"Leg": f"{op['name']} -> {dp['name']}", "Mode": f"Ocean ({vessel_speed:.0f} kts)", "Distance": f"{sea_res['distance_nm']:,.1f} nm ({sea_res['distance_km']:,.0f} km)", "Est. Time": f"{sea_res['transit_days']} days", "Passages": straits_str})
-            if delivery_road:
-                legs.append({"Leg": "Dest Port -> Delivery", "Mode": "Truck (OSRM)", "Distance": f"{delivery_road['distance_km']} km", "Est. Time": f"{delivery_road['duration_hours']} hrs", "Passages": "-"})
-                if include_rail and "rail_estimate" in delivery_road:
-                    re_leg = delivery_road["rail_estimate"]
-                    legs.append({"Leg": "Delivery Rail Alt", "Mode": re_leg["mode"], "Distance": f"{re_leg['distance_km']} km", "Est. Time": f"{re_leg['duration_hours']} hrs", "Passages": "-"})
-            st.dataframe(pd.DataFrame(legs), use_container_width=True, hide_index=True)
+        if sea_res:
+            straits_str = ", ".join(sea_res["straits_passed"]) if sea_res["straits_passed"] else "Open Ocean"
+            st.dataframe(
+                pd.DataFrame([{
+                    "Leg": f"{op['name']} -> {dp['name']}",
+                    "Mode": f"Ocean ({vessel_speed:.0f} kts)",
+                    "Distance": f"{sea_res['distance_nm']:,.1f} nm ({sea_res['distance_km']:,.0f} km)",
+                    "Est. Time": f"{sea_res['transit_days']} days",
+                    "Passages": straits_str,
+                }]),
+                use_container_width=True,
+                hide_index=True,
+            )
             st.caption("Disclaimer: Estimates only — excludes port handling, customs clearance, and waiting time.")
 
     st.markdown("<br>", unsafe_allow_html=True)
