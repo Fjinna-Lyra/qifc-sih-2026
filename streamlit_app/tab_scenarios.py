@@ -21,8 +21,13 @@ from core.maritime_models import (
     calculate_cii_reference, 
     evaluate_cii_rating
 )
+from core.ports_data import PORTS_BY_UNLOCODE, haversine_nm
+from streamlit_app.map_selector import apply_pending_map_state, render_port_map_picker
 
 def render_scenarios_tab():
+    apply_pending_map_state("scen_map")
+    if "st_scen_show_map" not in st.session_state:
+        st.session_state["st_scen_show_map"] = False
     st.markdown("## Alternative Fuels, Shore Power & Green Corridors")
     st.markdown(
         "Evaluate the economic, thermodynamic, and environmental trade-offs between conventional marine fuels (HFO) "
@@ -65,17 +70,50 @@ def render_scenarios_tab():
         )
         selected_v = next(v for v in CANDIDATE_VESSELS if v["vessel_name"] == vessel_choice)
         
+        def _toggle_scen_map():
+            nxt = not st.session_state.get("st_scen_show_map", False)
+            st.session_state["st_scen_show_map"] = nxt
+            if nxt:
+                st.session_state["st_scen_route"] = "CUSTOM_MAP"
+
+        scen_route_opts = ["CUSTOM_MAP"] + list(MARITIME_ROUTES.keys())
+        scen_route_labels = {"CUSTOM_MAP": "Open Port Map (2-Tap Selector)"}
+        scen_route_labels.update({r: f"{MARITIME_ROUTES[r]['name']} ({MARITIME_ROUTES[r]['distance_nm']} nm)" for r in MARITIME_ROUTES})
+
         route_choice = st.selectbox(
-            "Green Shipping Corridor:", 
-            list(MARITIME_ROUTES.keys()),
-            format_func=lambda r: f"{MARITIME_ROUTES[r]['name']} ({MARITIME_ROUTES[r]['distance_nm']} nm)",
-            index=0,
-            key="st_scen_route"
+            "Green Shipping Corridor:",
+            scen_route_opts,
+            format_func=lambda r: scen_route_labels[r],
+            index=1,
+            key="st_scen_route",
         )
-        route_info = MARITIME_ROUTES[route_choice]
-        
+        st.button(
+            "Close Port Map" if st.session_state["st_scen_show_map"] else "Open Port Map",
+            key="st_scen_toggle_map",
+            use_container_width=True,
+            on_click=_toggle_scen_map,
+        )
+        if route_choice == "CUSTOM_MAP":
+            st.session_state["st_scen_show_map"] = True
+
         voyage_speed = st.slider("Cruising Speed (knots):", 10.0, 22.0, float(selected_v["design_speed"]), step=0.5, key="st_scen_speed")
         include_shore_power = st.checkbox("Include Berth Shore Power Connection", value=True, key="st_scen_shore")
+
+    if st.session_state.get("st_scen_show_map", False):
+        st.markdown("---")
+        o_code, d_code, sea_res = render_port_map_picker("scen_map", speed_knots=float(voyage_speed))
+        op = PORTS_BY_UNLOCODE.get(o_code) if o_code else None
+        dp = PORTS_BY_UNLOCODE.get(d_code) if d_code else None
+        dist_val = sea_res["distance_nm"] if sea_res else (haversine_nm(op["lat"], op["lng"], dp["lat"], dp["lng"]) if op and dp else 2450.0)
+        route_info = {
+            "name": f"{op['name']} -> {dp['name']}" if op and dp else "Custom Map Route",
+            "distance_nm": max(50.0, float(dist_val)),
+            "avg_weather_factor": 1.08,
+            "shore_power_avail_origin": include_shore_power,
+            "grid_carbon_intensity_g_kwh": 280.0,
+        }
+    else:
+        route_info = MARITIME_ROUTES["R-01" if route_choice == "CUSTOM_MAP" else route_choice]
 
     with col_c2:
         dist = route_info["distance_nm"]

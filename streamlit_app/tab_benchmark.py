@@ -8,6 +8,8 @@ import plotly.graph_objects as go
 
 from core.maritime_models import MARITIME_ROUTES
 from core.benchmark import run_benchmark_suite
+from core.ports_data import PORTS_BY_UNLOCODE, haversine_nm
+from streamlit_app.map_selector import apply_pending_map_state, render_port_map_picker
 
 ENGINE_COLORS = {
     "qiea": ("QIEA", "#0EA5E9"),
@@ -18,6 +20,16 @@ ENGINE_COLORS = {
 
 
 def render_benchmark_tab():
+    apply_pending_map_state("bench_map")
+    if "st_bench_show_map" not in st.session_state:
+        st.session_state["st_bench_show_map"] = False
+
+    def _toggle_bench_map():
+        nxt = not st.session_state.get("st_bench_show_map", False)
+        st.session_state["st_bench_show_map"] = nxt
+        if nxt:
+            st.session_state["st_bench_route"] = "CUSTOM_MAP"
+
     st.markdown("## Adversarial Benchmarking Engine")
     st.markdown(
         "Head-to-head comparison of **QIEA**, **NSGA-II**, **QPSO**, and **Hybrid QIEA-QPSO** "
@@ -30,13 +42,25 @@ def render_benchmark_tab():
     with col_b_cfg:
         st.markdown("#### Benchmark Controls")
 
+        bench_route_opts = ["CUSTOM_MAP"] + list(MARITIME_ROUTES.keys())
+        bench_route_labels = {"CUSTOM_MAP": "Open Port Map (2-Tap Selector)"}
+        bench_route_labels.update({r: f"{MARITIME_ROUTES[r]['name']}" for r in MARITIME_ROUTES})
+
         bench_route = st.selectbox(
             "Benchmark Route Corridor:",
-            list(MARITIME_ROUTES.keys()),
-            format_func=lambda r: f"{MARITIME_ROUTES[r]['name']}",
-            index=0,
+            bench_route_opts,
+            format_func=lambda r: bench_route_labels[r],
+            index=1,
             key="st_bench_route",
         )
+        st.button(
+            "Close Port Map" if st.session_state["st_bench_show_map"] else "Open Port Map",
+            key="st_bench_toggle_map",
+            use_container_width=True,
+            on_click=_toggle_bench_map,
+        )
+        if bench_route == "CUSTOM_MAP":
+            st.session_state["st_bench_show_map"] = True
         bench_demand = st.number_input(
             "Benchmark Cargo Demand (Tons):",
             min_value=10000.0,
@@ -63,6 +87,17 @@ def render_benchmark_tab():
 
         run_bench_btn = st.button("Run 4-Engine Benchmark", use_container_width=True, type="primary", key="st_bench_run_btn")
 
+    custom_o_name, custom_d_name, custom_d_nm = None, None, None
+    if st.session_state.get("st_bench_show_map", False):
+        st.markdown("---")
+        bo_code, bd_code, b_sea = render_port_map_picker("bench_map", speed_knots=14.0)
+        bop = PORTS_BY_UNLOCODE.get(bo_code) if bo_code else None
+        bdp = PORTS_BY_UNLOCODE.get(bd_code) if bd_code else None
+        if bop and bdp:
+            custom_o_name = f"{bop['name']} ({bop['country']})"
+            custom_d_name = f"{bdp['name']} ({bdp['country']})"
+            custom_d_nm = max(50.0, b_sea["distance_nm"] if b_sea else haversine_nm(bop["lat"], bop["lng"], bdp["lat"], bdp["lng"]))
+
     with col_b_run:
         if run_bench_btn or "st_bench_last_results" not in st.session_state:
             progress_bar = st.progress(0.0, text="Starting 4-engine benchmark...")
@@ -72,13 +107,16 @@ def render_benchmark_tab():
 
             bench_results = run_benchmark_suite(
                 cargo_demand=float(bench_demand),
-                route_id=bench_route,
+                route_id="R-01" if bench_route == "CUSTOM_MAP" else bench_route,
                 generations=bench_gens,
                 pop_size=bench_pop,
                 n_runs=n_runs,
                 carbon_tax_per_ton=float(bench_tax),
                 split_ratio=float(split_ratio),
                 progress_cb=_on_progress,
+                custom_origin=custom_o_name,
+                custom_destination=custom_d_name,
+                custom_distance_nm=custom_d_nm,
             )
             progress_bar.empty()
             st.session_state["st_bench_last_results"] = bench_results

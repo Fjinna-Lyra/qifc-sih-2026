@@ -106,12 +106,14 @@ export default function App() {
             fuels={fuels}
             vessels={vessels}
             routes={routes}
+            ports={ports}
           />
         )}
 
         {activeTab === 'benchmark' && (
           <Benchmark 
             routes={routes}
+            ports={ports}
           />
         )}
 

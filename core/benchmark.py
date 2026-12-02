@@ -70,6 +70,9 @@ def _run_engine_n_times(
     step_offset: int,
     total_steps: int,
     progress_cb: Optional[Callable[[int, int, str], None]] = None,
+    custom_origin: Optional[str] = None,
+    custom_destination: Optional[str] = None,
+    custom_distance_nm: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Executes one engine for n_runs with deterministic seeds and aggregates stats."""
     costs: List[float] = []
@@ -83,6 +86,9 @@ def _run_engine_n_times(
         req = OptimizationRequest(
             cargo_demand_tons=cargo_demand,
             route_id=route_id,
+            custom_origin=custom_origin,
+            custom_destination=custom_destination,
+            custom_distance_nm=custom_distance_nm,
             pop_size=pop_size,
             generations=generations,
             algorithm=engine_key,
@@ -144,6 +150,9 @@ def run_benchmark_suite(
     split_ratio: float = 0.5,
     base_seed: int = 42,
     progress_cb: Optional[Callable[[int, int, str], None]] = None,
+    custom_origin: Optional[str] = None,
+    custom_destination: Optional[str] = None,
+    custom_distance_nm: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Executes head-to-head comparison across QIEA, NSGA-II, QPSO, and Hybrid QIEA-QPSO."""
     engines = [
@@ -170,6 +179,9 @@ def run_benchmark_suite(
             step_offset=idx * n_runs,
             total_steps=total_steps,
             progress_cb=progress_cb,
+            custom_origin=custom_origin,
+            custom_destination=custom_destination,
+            custom_distance_nm=custom_distance_nm,
         )
 
     q_data = results["qiea"]
