@@ -23,13 +23,13 @@ echo.
 
 REM ---------- 1. Python environment ----------
 if exist "%PY%" goto :py_ok
-echo   [setup] First run: creating Python 3.12 environment in .venv ...
+echo   [setup] First run: creating Python environment in .venv ...
 where uv >nul 2>nul
 if %errorlevel%==0 (
   uv venv --python 3.12 .venv || goto :fail_py
   uv pip install --python "%PY%" -r requirements.txt || goto :fail_py
 ) else (
-  py -3.12 -m venv .venv || goto :fail_py
+  py -m venv .venv || goto :fail_py
   "%PY%" -m pip install --upgrade pip
   "%PY%" -m pip install -r requirements.txt || goto :fail_py
 )
