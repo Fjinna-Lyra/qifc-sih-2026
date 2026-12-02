@@ -24,12 +24,17 @@ import {
 } from 'recharts';
 import { api } from '../api/client';
 import StatCard from '../components/StatCard';
+import PortMapSelector from '../components/PortMapSelector';
 
-export default function Benchmark({ routes }) {
+export default function Benchmark({ routes, ports = [] }) {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
 
   const [routeId, setRouteId] = useState('R-01');
+  const [showMap, setShowMap] = useState(false);
+  const [originPortId, setOriginPortId] = useState('CN-SHA');
+  const [destPortId, setDestPortId] = useState('NL-RTM');
+  const [customDistanceNm, setCustomDistanceNm] = useState(null);
   const [cargoDemand, setCargoDemand] = useState(70000);
   const [generations, setGenerations] = useState(35);
   const [popSize, setPopSize] = useState(30);
@@ -105,19 +110,49 @@ export default function Benchmark({ routes }) {
         </button>
       </div>
 
+      {/* Integrated Port Map */}
+      {showMap && (
+        <PortMapSelector
+          ports={ports}
+          originId={originPortId}
+          destId={destPortId}
+          onSelectRoute={(oId, dId, dist) => {
+            setOriginPortId(oId);
+            setDestPortId(dId);
+            setCustomDistanceNm(dist);
+            setRouteId('CUSTOM_MAP');
+          }}
+        />
+      )}
+
       {/* Benchmark Controls Bar */}
       <div className="bg-card border border-border-subtle rounded-xl p-4 shadow-card grid grid-cols-1 sm:grid-cols-4 gap-4">
         <div>
           <label className="block text-xs font-medium text-ink-secondary mb-1">Corridor Route</label>
           <select
             value={routeId}
-            onChange={(e) => setRouteId(e.target.value)}
+            onChange={(e) => {
+              setRouteId(e.target.value);
+              if (e.target.value === 'CUSTOM_MAP') setShowMap(true);
+            }}
             className="w-full bg-slate-900 border border-border-subtle rounded-lg px-3 py-1.5 text-xs text-ink-primary"
           >
+            <option value="CUSTOM_MAP">Open Port Map (2-Tap Selector)</option>
             {routes && Object.entries(routes).map(([k, r]) => (
               <option key={k} value={k}>{r.name}</option>
             ))}
           </select>
+          <button
+            type="button"
+            onClick={() => {
+              const nxt = !showMap;
+              setShowMap(nxt);
+              if (nxt) setRouteId('CUSTOM_MAP');
+            }}
+            className="mt-2 w-full py-1 px-2.5 rounded-lg bg-card-hover border border-border-subtle text-xs text-ink-primary"
+          >
+            {showMap ? 'Close Port Map' : 'Open Port Map'}
+          </button>
         </div>
 
         <div>

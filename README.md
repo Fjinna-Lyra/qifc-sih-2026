@@ -296,3 +296,11 @@ curl -X POST "http://localhost:8000/optimize-fleet" \
 - **Sea Routing (`GET /api/route?from=CNSHA&to=NLRTM`)**: Uses `searoute` (Marnet network) with approach-segment snapping (`append_orig_dest=True`), `shapely` path simplification, canal/strait avoidance (`avoid_suez`, `avoid_panama`, `avoid_malacca`), bounding-box strait detection, and SQLite route caching (`data/route_cache.db`).
 - **Door-to-Door Shipment Planner**: Uses OpenStreetMap **Nominatim** (`GET /api/geocode`, debounced & cached), **OSRM** (`GET /api/road-route`) for truck legs + optional rail speed estimate, and Leaflet + MarkerCluster + Fuse.js for 2-tap port selection and animated route playback.
 - **Route Accuracy Validation**: Run `python scripts/validate_routes.py` to compare computed nautical miles against published reference port pairs.
+
+---
+
+## QPSO, Hybrid QIEA-QPSO & Carbon Tax Crossover
+
+- **QPSO (`core/qpso_optimizer.py`)**: Pure NumPy Quantum-Behaved Particle Swarm Optimizer using $\delta$-potential well dynamics (`mbest = mean(pbest)`, `alpha` linearly decreasing `1.0 -> 0.5`) and random-key binary decoding into the shared fleet evaluator.
+- **Hybrid QIEA-QPSO (`core/hybrid_optimizer.py`)**: Two-phase optimizer running QIEA exploration for `split_ratio` of the budget (default 50%) and seeding QPSO refinement with QIEA's Pareto elites for the remaining budget. *(QIEA, QPSO, and the hybrid are quantum-inspired classical algorithms, not quantum hardware.)*
+- **Carbon Tax & Green-Fuel Crossover (`core/carbon_economics.py`)**: Adds `carbon_cost = tax * CO2_emitted_tonnes` uniformly across Optimizer, Benchmark, and cost tables, and plots break-even carbon tax points $\text{tax}^* = (\text{Cost}_{\text{green}} - \text{Cost}_{\text{conv}}) / (\text{CO}_{2,\text{conv}} - \text{CO}_{2,\text{green}})$ for the selected route distance.

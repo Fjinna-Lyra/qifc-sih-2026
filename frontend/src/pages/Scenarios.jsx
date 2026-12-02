@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { estimateVoyageFuelAndGhg } from '../utils/physics';
+import PortMapSelector from '../components/PortMapSelector';
 import { 
   Flame, 
   Leaf, 
@@ -28,14 +29,21 @@ import {
   Bar
 } from 'recharts';
 
-export default function Scenarios({ fuels, vessels, routes }) {
+export default function Scenarios({ fuels, vessels, routes, ports = [] }) {
   const [selectedVessel, setSelectedVessel] = useState(vessels?.[0]?.vessel_name || 'CPS Triton');
   const [selectedRoute, setSelectedRoute] = useState('R-01');
+  const [showMap, setShowMap] = useState(false);
+  const [originPortId, setOriginPortId] = useState('CN-SHA');
+  const [destPortId, setDestPortId] = useState('NL-RTM');
+  const [customDistanceNm, setCustomDistanceNm] = useState(null);
   const [speed, setSpeed] = useState(16.0);
   const [useShorePower, setUseShorePower] = useState(true);
 
   const activeV = vessels?.find((v) => v.vessel_name === selectedVessel) || vessels?.[0] || { dwt: 22000, vessel_type: 'Container' };
-  const activeR = routes?.[selectedRoute] || { distance_nm: 2450, avg_weather_factor: 1.05 };
+  const activeR =
+    selectedRoute === 'CUSTOM_MAP' && customDistanceNm
+      ? { distance_nm: customDistanceNm, avg_weather_factor: 1.08 }
+      : routes?.[selectedRoute] || { distance_nm: 2450, avg_weather_factor: 1.05 };
 
   // Calculate simulated voyage cost and emissions for all 5 fuels
   const simulatedVoyage = fuels ? Object.entries(fuels).map(([fKey, fProps]) => {
@@ -174,15 +182,30 @@ export default function Scenarios({ fuels, vessels, routes }) {
             <label className="block text-xs font-medium text-ink-secondary mb-1">Corridor Route</label>
             <select
               value={selectedRoute}
-              onChange={(e) => setSelectedRoute(e.target.value)}
+              onChange={(e) => {
+                setSelectedRoute(e.target.value);
+                if (e.target.value === 'CUSTOM_MAP') setShowMap(true);
+              }}
               className="w-full bg-slate-900 border border-border-subtle rounded-lg px-3 py-2 text-xs text-ink-primary"
             >
+              <option value="CUSTOM_MAP">Open Port Map (2-Tap Selector)</option>
               {routes && Object.entries(routes).map(([k, r]) => (
                 <option key={k} value={k}>
                   {r.name} ({r.distance_nm.toLocaleString()} nm)
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              onClick={() => {
+                const nxt = !showMap;
+                setShowMap(nxt);
+                if (nxt) setSelectedRoute('CUSTOM_MAP');
+              }}
+              className="mt-2 w-full py-1.5 px-3 rounded-lg bg-card-hover border border-border-subtle text-xs text-ink-primary"
+            >
+              {showMap ? 'Close Port Map' : 'Open Port Map'}
+            </button>
           </div>
 
           <div>
@@ -217,6 +240,21 @@ export default function Scenarios({ fuels, vessels, routes }) {
 
         {/* Bar Chart Trade-off */}
         <div className="lg:col-span-8 bg-card border border-border-subtle rounded-xl p-5 shadow-card">
+          {showMap && (
+            <div className="mb-4">
+              <PortMapSelector
+                ports={ports}
+                originId={originPortId}
+                destId={destPortId}
+                onSelectRoute={(oId, dId, dist) => {
+                  setOriginPortId(oId);
+                  setDestPortId(dId);
+                  setCustomDistanceNm(dist);
+                  setSelectedRoute('CUSTOM_MAP');
+                }}
+              />
+            </div>
+          )}
           <h3 className="text-sm font-semibold text-ink-primary mb-1">
             Voyage Bunker Cost vs Lifecycle GHG Emissions ({selectedVessel})
           </h3>

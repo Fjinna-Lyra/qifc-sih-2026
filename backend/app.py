@@ -48,7 +48,7 @@ app = FastAPI(
 # ---------------------------------------------------------
 # Input validation: clean 4xx errors instead of silent defaults or 500s
 # ---------------------------------------------------------
-VALID_ALGORITHMS = {"QIEA", "NSGA2", "BOTH"}
+VALID_ALGORITHMS = {"QIEA", "NSGA2", "QPSO", "HYBRID", "HYBRID_QIEA_QPSO"}
 
 
 def _bad(detail: str, code: int = 422):
@@ -110,6 +110,8 @@ class BenchmarkRequest(BaseModel):
     route_id: str = Field(default="R-01", description="Identifier of the maritime route")
     generations: int = Field(default=35, ge=10, le=150, description="Optimization generations")
     pop_size: int = Field(default=30, ge=10, le=80, description="Population size")
+    n_runs: int = Field(default=1, ge=1, le=5, description="Seeded repeat runs per engine (stats are aggregated)")
+    carbon_tax_per_ton: float = Field(default=0.0, ge=0.0, le=1000.0, description="Carbon tax in USD per tonne CO2-eq")
 
 
 class CIICheckRequest(BaseModel):
@@ -309,11 +311,18 @@ def optimize_fleet(req: OptimizationRequest) -> OptimizationResponse:
     """
     validate_optimization(req)
     try:
-        if req.algorithm.upper() == "NSGA2":
+        algo = req.algorithm.upper()
+        if algo == "NSGA2":
             optimizer = get_nsga2_optimizer()
+        elif algo == "QPSO":
+            from core.qpso_optimizer import get_qpso_optimizer
+            optimizer = get_qpso_optimizer()
+        elif algo in ("HYBRID", "HYBRID_QIEA_QPSO"):
+            from core.hybrid_optimizer import get_hybrid_optimizer
+            optimizer = get_hybrid_optimizer()
         else:
             optimizer = get_quantum_optimizer()
-            
+
         return optimizer.optimize(req)
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Optimization error: {str(e)}")
@@ -326,7 +335,7 @@ def optimize_fleet(req: OptimizationRequest) -> OptimizationResponse:
 @app.post("/benchmark", tags=["Benchmarking"])
 def run_benchmark(req: Optional[BenchmarkRequest] = None) -> Dict[str, Any]:
     """
-    Executes simultaneous head-to-head benchmarking between QIEA and NSGA-II.
+    Head-to-head benchmark of QIEA, NSGA-II, QPSO and Hybrid QIEA-QPSO under the same budget and seeds.
     Returns Pareto front spreads, Schott's Spacing metric, hypervolume trajectory, and runtime comparison.
     """
     if req is None:
@@ -337,10 +346,26 @@ def run_benchmark(req: Optional[BenchmarkRequest] = None) -> Dict[str, Any]:
             cargo_demand=req.cargo_demand_tons,
             route_id=req.route_id,
             generations=req.generations,
-            pop_size=req.pop_size
+            pop_size=req.pop_size,
+            n_runs=req.n_runs,
+            carbon_tax_per_ton=req.carbon_tax_per_ton,
         )
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Benchmarking error: {str(e)}")
+
+
+@app.get("/carbon-economics", tags=["Benchmarking"])
+def carbon_economics(
+    distance_nm: float = Query(2450.0, ge=50.0, le=20000.0),
+    dwt: float = Query(45000.0, ge=1000.0),
+    speed_knots: float = Query(14.0, ge=5.0, le=30.0),
+    carbon_tax_per_ton: float = Query(0.0, ge=0.0, le=1000.0),
+) -> List[Dict[str, Any]]:
+    """Per-fuel voyage cost at the given carbon tax, and the break-even tax at which each green fuel matches HFO."""
+    from core.carbon_economics import compute_voyage_fuel_economics
+    return compute_voyage_fuel_economics(
+        distance_nm=distance_nm, dwt=dwt, speed_knots=speed_knots, carbon_tax_per_ton=carbon_tax_per_ton
+    )
 
 
 # ---------------------------------------------------------

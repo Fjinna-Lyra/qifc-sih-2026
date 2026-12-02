@@ -308,10 +308,15 @@ class OptimizationRequest(BaseModel):
     available_vessels: Optional[List[str]] = Field(default=None, description="Subset of vessel IDs to consider")
     allowed_fuels: Optional[List[str]] = Field(default=["HFO", "LNG", "Methanol", "Ammonia", "Hydrogen"])
     enable_shore_power: bool = Field(default=True, description="Allow shore power connection at origin/destination")
-    algorithm: str = Field(default="QIEA", description="Optimization algorithm: 'QIEA', 'NSGA2', or 'BOTH'")
+    algorithm: str = Field(default="QIEA", description="Optimization algorithm: 'QIEA', 'NSGA2', 'QPSO' or 'HYBRID'")
     pop_size: int = Field(default=30, ge=10, le=100)
     generations: int = Field(default=40, ge=5, le=200)
     rotation_angle: float = Field(default=0.05 * np.pi, description="QIEA rotation gate step angle")
+    carbon_tax_per_ton: float = Field(default=0.0, ge=0.0, description="Carbon tax in USD per metric ton CO2-eq")
+    alpha_start: float = Field(default=1.0, ge=0.1, le=2.0, description="QPSO initial contraction-expansion coefficient")
+    alpha_end: float = Field(default=0.5, ge=0.1, le=2.0, description="QPSO final contraction-expansion coefficient")
+    split_ratio: float = Field(default=0.5, ge=0.1, le=0.9, description="Hybrid Phase 1 (QIEA) budget share")
+    seed: int = Field(default=42, description="Deterministic RNG seed")
 
 class OptimizationResponse(BaseModel):
     algorithm_used: str
@@ -319,5 +324,5 @@ class OptimizationResponse(BaseModel):
     num_pareto_solutions: int
     pareto_front: List[FleetSolution]
     best_compromise_solution: FleetSolution
-    convergence_history: Dict[str, List[float]]
+    convergence_history: Dict[str, Any]  # numeric series, plus hybrid phase markers
     summary_message: str

@@ -17,6 +17,7 @@ from core.maritime_models import (
     OptimizationResponse
 )
 from core.pareto import build_optimization_response, fast_non_dominated_sort, resolve_optimization_route
+from core.carbon_economics import apply_carbon_tax_to_decoded
 
 class QuantumFleetOptimizer:
     """
@@ -327,6 +328,7 @@ class QuantumFleetOptimizer:
                     route, 
                     enable_shore_power=req.enable_shore_power
                 )
+                apply_carbon_tax_to_decoded(dec, req.carbon_tax_per_ton)
                 fc, fe, rc, re = self._evaluate_fitness(dec, req.cargo_demand_tons)
                 decoded_pop.append(dec)
                 fitness_costs[i] = fc

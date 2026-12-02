@@ -1,211 +1,186 @@
 """
-Streamlit Dashboard - Adversarial Benchmarking (QIEA vs NSGA-II) Tab
-Directly utilizes /core benchmark engine.
+Streamlit Dashboard - Adversarial Benchmarking (QIEA vs NSGA-II vs QPSO vs Hybrid QIEA-QPSO)
 """
-
-import sys, os
-_workspace_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _workspace_root not in sys.path:
-    sys.path.insert(0, _workspace_root)
 
 import streamlit as st
 import pandas as pd
-import numpy as np
-import plotly.express as px
 import plotly.graph_objects as go
 
 from core.maritime_models import MARITIME_ROUTES
 from core.benchmark import run_benchmark_suite
+from core.ports_data import PORTS_BY_UNLOCODE, haversine_nm
+from streamlit_app.map_selector import apply_pending_map_state, render_port_map_picker
+
+ENGINE_COLORS = {
+    "qiea": ("QIEA", "#0EA5E9"),
+    "nsga2": ("NSGA-II", "#EF4444"),
+    "qpso": ("QPSO", "#F59E0B"),
+    "hybrid": ("Hybrid QIEA-QPSO", "#10B981"),
+}
+
 
 def render_benchmark_tab():
+    apply_pending_map_state("bench_map")
+    if "st_bench_show_map" not in st.session_state:
+        st.session_state["st_bench_show_map"] = False
+
+    def _toggle_bench_map():
+        nxt = not st.session_state.get("st_bench_show_map", False)
+        st.session_state["st_bench_show_map"] = nxt
+        if nxt:
+            st.session_state["st_bench_route"] = "CUSTOM_MAP"
+
     st.markdown("## Adversarial Benchmarking Engine")
     st.markdown(
-        "Demonstrates the mathematical and empirical performance of the Quantum-Inspired Evolutionary Algorithm (QIEA) "
-        "against the classical multi-objective baseline (NSGA-II). "
-        "Evaluates Convergence Velocity, Pareto Hypervolume, Solution Spacing Uniformity (Schott Metric), and Computational Runtime."
+        "Head-to-head comparison of **QIEA**, **NSGA-II**, **QPSO**, and **Hybrid QIEA-QPSO** "
+        "under identical evaluation budgets (`pop_size * generations`) and deterministic seeds."
     )
+    st.caption("QIEA, QPSO and the hybrid are quantum-inspired classical algorithms, not quantum hardware.")
 
     col_b_cfg, col_b_run = st.columns([1, 2])
 
     with col_b_cfg:
         st.markdown("#### Benchmark Controls")
-        
+
+        bench_route_opts = ["CUSTOM_MAP"] + list(MARITIME_ROUTES.keys())
+        bench_route_labels = {"CUSTOM_MAP": "Open Port Map (2-Tap Selector)"}
+        bench_route_labels.update({r: f"{MARITIME_ROUTES[r]['name']}" for r in MARITIME_ROUTES})
+
         bench_route = st.selectbox(
             "Benchmark Route Corridor:",
-            list(MARITIME_ROUTES.keys()),
-            format_func=lambda r: f"{MARITIME_ROUTES[r]['name']}",
-            index=0,
-            key="st_bench_route"
+            bench_route_opts,
+            format_func=lambda r: bench_route_labels[r],
+            index=1,
+            key="st_bench_route",
         )
-        
+        st.button(
+            "Close Port Map" if st.session_state["st_bench_show_map"] else "Open Port Map",
+            key="st_bench_toggle_map",
+            use_container_width=True,
+            on_click=_toggle_bench_map,
+        )
+        if bench_route == "CUSTOM_MAP":
+            st.session_state["st_bench_show_map"] = True
         bench_demand = st.number_input(
             "Benchmark Cargo Demand (Tons):",
             min_value=10000.0,
             max_value=200000.0,
             value=70000.0,
             step=5000.0,
-            key="st_bench_demand"
+            key="st_bench_demand",
         )
-        
-        bench_gens = st.slider("Benchmark Generations:", 15, 80, 35, step=5, key="st_bench_gens")
-        bench_pop = st.slider("Benchmark Population Size:", 15, 60, 30, step=5, key="st_bench_pop")
+        bench_gens = st.slider("Benchmark Generations:", 15, 80, 30, step=5, key="st_bench_gens")
+        bench_pop = st.slider("Benchmark Population Size:", 15, 60, 25, step=5, key="st_bench_pop")
+        n_runs = st.slider("Number of Seeded Runs (N):", 1, 20, 10, step=1, key="st_bench_n_runs")
+        split_ratio = st.slider("Hybrid QIEA Split Ratio:", 0.2, 0.8, 0.5, step=0.1, key="st_bench_split")
 
-        run_bench_btn = st.button("Run Head-to-Head Benchmark", width="stretch", type="primary", key="st_bench_run_btn")
+        bench_tax_on = st.checkbox(
+            "Carbon tax ($/t CO2)",
+            value=bool(st.session_state.get("shared_carbon_tax", 0.0) > 0),
+            key="st_bench_tax_on",
+        )
+        if bench_tax_on:
+            default_tax = float(st.session_state.get("shared_carbon_tax", 85.0) or 85.0)
+            bench_tax = st.number_input("Tax ($/t CO2):", min_value=0.0, max_value=2000.0, value=default_tax, step=5.0, key="st_bench_tax_val")
+        else:
+            bench_tax = 0.0
+
+        run_bench_btn = st.button("Run 4-Engine Benchmark", use_container_width=True, type="primary", key="st_bench_run_btn")
+
+    custom_o_name, custom_d_name, custom_d_nm = None, None, None
+    if st.session_state.get("st_bench_show_map", False):
+        st.markdown("---")
+        bo_code, bd_code, b_sea = render_port_map_picker("bench_map", speed_knots=14.0)
+        bop = PORTS_BY_UNLOCODE.get(bo_code) if bo_code else None
+        bdp = PORTS_BY_UNLOCODE.get(bd_code) if bd_code else None
+        if bop and bdp:
+            custom_o_name = f"{bop['name']} ({bop['country']})"
+            custom_d_name = f"{bdp['name']} ({bdp['country']})"
+            custom_d_nm = max(50.0, b_sea["distance_nm"] if b_sea else haversine_nm(bop["lat"], bop["lng"], bdp["lat"], bdp["lng"]))
 
     with col_b_run:
-        with st.spinner("Executing parallel optimization runs for QIEA and NSGA-II..."):
+        if run_bench_btn or "st_bench_last_results" not in st.session_state:
+            progress_bar = st.progress(0.0, text="Starting 4-engine benchmark...")
+
+            def _on_progress(done: int, total: int, msg: str):
+                progress_bar.progress(min(1.0, done / max(total, 1)), text=msg)
+
             bench_results = run_benchmark_suite(
                 cargo_demand=float(bench_demand),
-                route_id=bench_route,
+                route_id="R-01" if bench_route == "CUSTOM_MAP" else bench_route,
                 generations=bench_gens,
-                pop_size=bench_pop
+                pop_size=bench_pop,
+                n_runs=n_runs,
+                carbon_tax_per_ton=float(bench_tax),
+                split_ratio=float(split_ratio),
+                progress_cb=_on_progress,
+                custom_origin=custom_o_name,
+                custom_destination=custom_d_name,
+                custom_distance_nm=custom_d_nm,
+            )
+            progress_bar.empty()
+            st.session_state["st_bench_last_results"] = bench_results
+        else:
+            bench_results = st.session_state["st_bench_last_results"]
+
+        st.markdown(f"#### Statistical Summary ({bench_results['scenario'].get('n_runs', 1)} runs · Carbon tax: ${bench_results['scenario'].get('carbon_tax_per_ton', 0):,.0f}/t)")
+
+        table_rows = []
+        for key, (label, _) in ENGINE_COLORS.items():
+            d = bench_results[key]
+            table_rows.append({
+                "Engine": label,
+                "Best Cost ($)": f"${d['min_cost_usd']:,.0f}",
+                "Mean Cost ($)": f"${d['mean_cost_usd']:,.0f}",
+                "Std Cost ($)": f"${d['std_cost_usd']:,.0f}",
+                "Best GHG (t)": f"{d['min_emissions_tons']:,.1f}",
+                "Mean GHG (t)": f"{d['mean_emissions_tons']:,.1f}",
+                "Std GHG (t)": f"{d['std_emissions_tons']:,.1f}",
+                "Mean Runtime (s)": f"{d['runtime_seconds']:.3f}",
+            })
+        st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
+
+        # Convergence Curves with Hybrid Phase Switch Marker
+        fig_conv = go.Figure()
+        for key, (label, color) in ENGINE_COLORS.items():
+            hist = bench_results[key].get("convergence_history", {})
+            gens = hist.get("generations", [])
+            costs = hist.get("best_cost", [])
+            if gens and costs:
+                fig_conv.add_trace(go.Scatter(
+                    x=gens, y=costs, mode="lines+markers", name=label,
+                    line=dict(color=color, width=2.5), marker=dict(size=4),
+                ))
+
+        switch_gen = bench_results["hybrid"].get("convergence_history", {}).get("phase_switch_gen")
+        if switch_gen:
+            fig_conv.add_vline(
+                x=switch_gen, line_dash="dash", line_color="#10B981",
+                annotation_text=f"Hybrid Switch (Gen {switch_gen}: QIEA → QPSO)",
+                annotation_position="top right",
             )
 
-        q_data = bench_results["qiea"]
-        n_data = bench_results["nsga2"]
-        comp = bench_results["comparison"]
-
-        st.markdown("#### Performance Scorecard")
-        
-        m1, m2, m3, m4 = st.columns(4)
-        with m1:
-            st.metric(
-                label="QIEA Execution Time",
-                value=f"{q_data['runtime_seconds']:.3f} s",
-                delta=f"{comp['qiea_speedup_pct']}% faster than NSGA-II" if comp['qiea_speedup_pct'] > 0 else "Comparable"
-            )
-        with m2:
-            st.metric(
-                label="QIEA Pareto Solutions",
-                value=f"{q_data['num_pareto_solutions']}",
-                delta=f"{q_data['num_pareto_solutions'] - n_data['num_pareto_solutions']:+d} vs NSGA-II"
-            )
-        with m3:
-            st.metric(
-                label="QIEA Best Cost",
-                value=f"${q_data['min_cost_usd']:,.0f}",
-                delta=f"${comp['qiea_cost_advantage_usd']:+,.0f}" if comp['qiea_cost_advantage_usd'] != 0 else "Identical"
-            )
-        with m4:
-            st.metric(
-                label="QIEA Spacing (Uniformity)",
-                value=f"{q_data['spacing_metric']:.4f}",
-                delta="Better Spacing" if q_data['spacing_metric'] <= n_data['spacing_metric'] else "NSGA-II ahead"
-            )
-
-    st.markdown("---")
-
-    # 1. Generational Convergence Curves
-    st.subheader("Generational Convergence Trajectories")
-    
-    col_c1, col_c2 = st.columns(2)
-    
-    with col_c1:
-        gens_list = q_data["convergence_history"]["generations"]
-        fig_conv_cost = go.Figure()
-        fig_conv_cost.add_trace(go.Scatter(
-            x=gens_list,
-            y=q_data["convergence_history"]["best_cost"],
-            mode="lines+markers",
-            name="QIEA (Quantum-Inspired)",
-            line=dict(color="#38BDF8", width=3)
-        ))
-        fig_conv_cost.add_trace(go.Scatter(
-            x=gens_list,
-            y=n_data["convergence_history"]["best_cost"],
-            mode="lines+markers",
-            name="NSGA-II (Classical Baseline)",
-            line=dict(color="#F43F5E", width=2, dash="dash")
-        ))
-        fig_conv_cost.update_layout(
-            title="Best Operational Cost ($) vs Generation",
-            xaxis_title="Evolutionary Generation",
-            yaxis_title="Minimum Operational Cost (USD)",
-            template="plotly_dark",
-            height=300,
-            margin=dict(l=20, r=20, t=35, b=20)
+        fig_conv.update_layout(
+            title="Convergence Curves (Best Operational Cost vs Generation)",
+            xaxis_title="Generation", yaxis_title="Best Cost ($)",
+            template="plotly_dark", height=360,
         )
-        st.plotly_chart(fig_conv_cost, use_container_width=True)
+        st.plotly_chart(fig_conv, use_container_width=True)
 
-    with col_c2:
-        fig_conv_emiss = go.Figure()
-        fig_conv_emiss.add_trace(go.Scatter(
-            x=gens_list,
-            y=q_data["convergence_history"]["best_emissions"],
-            mode="lines+markers",
-            name="QIEA (Quantum-Inspired)",
-            line=dict(color="#10B981", width=3)
-        ))
-        fig_conv_emiss.add_trace(go.Scatter(
-            x=gens_list,
-            y=n_data["convergence_history"]["best_emissions"],
-            mode="lines+markers",
-            name="NSGA-II (Classical Baseline)",
-            line=dict(color="#F59E0B", width=2, dash="dash")
-        ))
-        fig_conv_emiss.update_layout(
-            title="Best GHG Emissions (Tons CO2) vs Generation",
-            xaxis_title="Evolutionary Generation",
-            yaxis_title="Minimum Lifecycle Emissions (t CO2-eq)",
-            template="plotly_dark",
-            height=300,
-            margin=dict(l=20, r=20, t=35, b=20)
+        # Pareto Front Comparison
+        fig_pf = go.Figure()
+        for key, (label, color) in ENGINE_COLORS.items():
+            sols = bench_results[key].get("pareto_solutions", [])
+            if sols:
+                fig_pf.add_trace(go.Scatter(
+                    x=[s["total_cost_usd"] for s in sols],
+                    y=[s["total_ghg_emissions_tons"] for s in sols],
+                    mode="markers", name=label,
+                    marker=dict(color=color, size=9, line=dict(width=1, color="#ffffff")),
+                ))
+        fig_pf.update_layout(
+            title="Pareto Front Comparison (Total Cost vs Lifecycle GHG)",
+            xaxis_title="Total Cost ($)", yaxis_title="Lifecycle GHG (Tons CO2-eq)",
+            template="plotly_dark", height=360,
         )
-        st.plotly_chart(fig_conv_emiss, use_container_width=True)
-
-    # 2. Pareto Front Overlay: QIEA vs NSGA-II
-    st.markdown("---")
-    st.subheader("Dual Pareto Optimal Front Overlay")
-    
-    df_q_pareto = pd.DataFrame(q_data["pareto_solutions"])
-    df_n_pareto = pd.DataFrame(n_data["pareto_solutions"])
-    
-    fig_overlay = go.Figure()
-    if not df_q_pareto.empty:
-        df_q_sorted = df_q_pareto.sort_values(by="total_cost_usd")
-        fig_overlay.add_trace(go.Scatter(
-            x=df_q_sorted["total_cost_usd"],
-            y=df_q_sorted["total_ghg_emissions_tons"],
-            mode="lines+markers",
-            name="QIEA Pareto Front",
-            marker=dict(size=12, color="#38BDF8", symbol="circle"),
-            line=dict(color="#38BDF8", width=2)
-        ))
-        
-    if not df_n_pareto.empty:
-        df_n_sorted = df_n_pareto.sort_values(by="total_cost_usd")
-        fig_overlay.add_trace(go.Scatter(
-            x=df_n_sorted["total_cost_usd"],
-            y=df_n_sorted["total_ghg_emissions_tons"],
-            mode="lines+markers",
-            name="NSGA-II Pareto Front",
-            marker=dict(size=10, color="#F43F5E", symbol="triangle-up"),
-            line=dict(color="#F43F5E", width=2, dash="dot")
-        ))
-
-    fig_overlay.update_layout(
-        title="Pareto Exploration Coverage: QIEA vs NSGA-II",
-        xaxis_title="Total Operational Cost (USD)",
-        yaxis_title="Lifecycle GHG Emissions (Metric Tons CO2-eq)",
-        template="plotly_dark",
-        height=360,
-        margin=dict(l=20, r=20, t=35, b=20)
-    )
-    st.plotly_chart(fig_overlay, use_container_width=True)
-
-    st.markdown("---")
-    st.markdown("### Mathematical Insights: Quantum-Inspired vs Classical Genetic Search")
-    
-    col_x1, col_x2 = st.columns(2)
-    with col_x1:
-        st.markdown("""
-        **Superposition-Driven Population Diversity**
-        * Classical GAs (NSGA-II) track fixed discrete binary states (0 or 1), which can lead to premature convergence in high-dimensional fleet assignment problems.
-        * QIEA represents decision variables using **Q-bit probability amplitude pairs [alpha, beta]**, evaluating multiple combinatorial fleet configurations in quantum superposition simultaneously.
-        """)
-    with col_x2:
-        st.markdown("""
-        **Directed Quantum Rotation Gate Dynamics**
-        * Rotation gates U(delta theta) dynamically adjust amplitude phases toward non-dominated Pareto leaders without destroying unexplored state probabilities.
-        * Aim: keep exploring trade-offs between bunker cost and zero-carbon fuels instead of converging early. The benchmark above shows how it actually compares in each run.
-        """)
+        st.plotly_chart(fig_pf, use_container_width=True)
