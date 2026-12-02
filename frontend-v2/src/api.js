@@ -1,8 +1,9 @@
 // Thin fetch client for the FastAPI backend (backend/app.py).
-const BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+// Same origin when the backend serves the built UI (http://localhost:8000); otherwise talk to :8000.
+const BASE = import.meta.env.VITE_API_BASE_URL || (typeof window !== 'undefined' && window.location.port === '8000' ? '' : 'http://localhost:8000');
 
 async function req(path, { method = 'GET', body, params, signal } = {}) {
-  const url = new URL(BASE + path);
+  const url = new URL(BASE + path, window.location.origin);
   if (params) Object.entries(params).forEach(([k, v]) => v !== undefined && url.searchParams.set(k, v));
   const res = await fetch(url, {
     method,

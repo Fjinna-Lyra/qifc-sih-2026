@@ -3,20 +3,29 @@ import { api, fmt, FUEL_COLORS } from '../api.js';
 import { CORRIDOR_PORTS } from '../constants.js';
 import { Count, GradeRing, Range, Seg } from '../components/ui.jsx';
 
-function PortPicker({ label, ports, value, onPick }) {
+// Searches every port in the registry; with no query it lists the major ports.
+// Ranking: exact UN/LOCODE, then name starts with the query, then major ports first.
+function PortPicker({ label, ports, allPorts, value, onPick }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const hits = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const list = s ? ports.filter((p) => p.name.toLowerCase().includes(s) || p.unlocode.toLowerCase().includes(s) || p.country.toLowerCase() === s) : ports;
-    return list.slice(0, 40);
-  }, [q, ports]);
+    if (!s) return ports.slice(0, 40);
+    const rank = (p) => {
+      const name = (p.name || '').toLowerCase();
+      return (p.unlocode.toLowerCase() === s ? 0 : 4) + (name.startsWith(s) ? 0 : 2) + (p.isMainPort ? 0 : 1);
+    };
+    return allPorts
+      .filter((p) => (p.name || '').toLowerCase().includes(s) || p.unlocode.toLowerCase().includes(s) || (p.country || '').toLowerCase() === s)
+      .sort((a, b) => rank(a) - rank(b))
+      .slice(0, 40);
+  }, [q, ports, allPorts]);
   return (
     <div className="field" style={{ position: 'relative' }}>
       <span className="label">{label}</span>
       <input
         className="input"
-        placeholder={value ? `${value.name} · ${value.unlocode}` : 'Search 247 major ports'}
+        placeholder={value ? `${value.name} · ${value.unlocode}` : `Search ${allPorts.length.toLocaleString()} ports`}
         value={q}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
@@ -55,6 +64,7 @@ function SpeedCurve({ points, current }) {
 
 export default function Voyage({ data, onScene, setError }) {
   const { vessels, fuels, routes, ports, portIndex } = data;
+  const allPorts = useMemo(() => Object.values(portIndex), [portIndex]);
   const [mode, setMode] = useState('corridor');
   const [routeId, setRouteId] = useState('R-01');
   const [from, setFrom] = useState(portIndex.INNSA);
@@ -142,8 +152,8 @@ export default function Voyage({ data, onScene, setError }) {
               </label>
             ) : (
               <>
-                <PortPicker label="Origin" ports={ports} value={from} onPick={setFrom} />
-                <PortPicker label="Destination" ports={ports} value={to} onPick={setTo} />
+                <PortPicker label="Origin" ports={ports} allPorts={allPorts} value={from} onPick={setFrom} />
+                <PortPicker label="Destination" ports={ports} allPorts={allPorts} value={to} onPick={setTo} />
               </>
             )}
 

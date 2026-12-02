@@ -210,6 +210,11 @@ and installs the npm packages; after that it starts all four services and opens 
 
 Close the four "QIFC" windows to stop everything. The manual steps below do the same by hand.
 
+**No Node.js, or Vite blocked (e.g. by Windows Application Control)?** The backend also serves a
+pre-built copy of the main frontend (`frontend-v2/dist`) at **http://localhost:8000**. The launcher
+falls back to it automatically; by hand, just start the backend and open that URL. After changing
+anything in `frontend-v2/src`, rebuild it with `cd frontend-v2 && npx vite build` and commit `dist/`.
+
 ### 1. Prerequisites & Virtual Environment
 ```bash
 # Clone the repository

@@ -400,6 +400,14 @@ def evaluate_cii(req: CIICheckRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"CII Evaluation error: {str(e)}")
 
 
+# Serve the pre-built main frontend (frontend-v2/dist) at http://localhost:8000/ so the UI
+# runs without Node/Vite. Mounted last so every API route above takes precedence.
+_frontend_dist = os.path.join(_workspace_root, "frontend-v2", "dist")
+if os.path.isfile(os.path.join(_frontend_dist, "index.html")):
+    from fastapi.staticfiles import StaticFiles
+    app.mount("/", StaticFiles(directory=_frontend_dist, html=True), name="frontend")
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("app:app", host="0.0.0.0", port=8000, reload=True)

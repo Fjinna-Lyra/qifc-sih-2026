@@ -15,6 +15,7 @@ catboost_info/
 build/
 develop-eggs/
 dist/
+!frontend-v2/dist/
 downloads/
 eggs/
 .eggs/

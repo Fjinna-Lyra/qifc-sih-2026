@@ -4,6 +4,8 @@ REM  QIFC - start the entire project with one double-click
 REM
 REM    Backend API (FastAPI)      http://localhost:8000   (docs: /docs)
 REM    Main frontend              http://localhost:5174   <- opens in browser
+REM                               (pre-built copy also at http://localhost:8000,
+REM                                used automatically if Node/Vite can't run)
 REM    Classic React frontend     http://localhost:5173
 REM    Streamlit console          http://localhost:8501
 REM
@@ -36,7 +38,10 @@ if %errorlevel%==0 (
 :py_ok
 
 REM ---------- 2. Node packages for both frontends ----------
-where npm >nul 2>nul || goto :fail_node
+REM Without Node the backend still serves the pre-built main frontend at :8000.
+set "NONODE="
+set "UI=http://localhost:5174"
+where npm >nul 2>nul || goto :no_node
 if not exist "%ROOT%frontend-v2\node_modules\vite\dist" (
   echo   [setup] Installing packages: main frontend ...
   pushd "%ROOT%frontend-v2"
@@ -50,6 +55,14 @@ if not exist "%ROOT%frontend\node_modules\vite\dist\node\cli.js" (
   call npm ci --no-audit --no-fund || (popd & goto :fail_npm)
   popd
 )
+goto :node_done
+
+:no_node
+echo   [info]  Node.js not found: the main frontend will be served by the backend at :8000.
+echo           ^(The classic frontend on :5173 needs Node and is skipped.^)
+set "NONODE=1"
+set "UI=http://localhost:8000"
+:node_done
 
 REM ---------- 3. Start the four services (skips any already running) ----------
 curl -s -o nul http://127.0.0.1:8000/health
@@ -58,6 +71,7 @@ if errorlevel 1 (
   start "QIFC backend :8000" /d "%ROOT%" cmd /k ""%PY%" -m uvicorn backend.app:app --host 127.0.0.1 --port 8000"
 ) else (echo   [ok]    Backend API already running)
 
+if defined NONODE goto :skip_vite
 curl -s -o nul http://127.0.0.1:5174
 if errorlevel 1 (
   echo   [start] Main frontend       :5174
@@ -69,6 +83,7 @@ if errorlevel 1 (
   echo   [start] Classic frontend    :5173
   start "QIFC classic :5173" /d "%ROOT%frontend" cmd /k "npm run dev"
 ) else (echo   [ok]    Classic frontend already running)
+:skip_vite
 
 curl -s -o nul http://127.0.0.1:8501
 if errorlevel 1 (
@@ -84,13 +99,20 @@ set /a tries+=1
 if %tries% gtr 150 goto :timeout
 timeout /t 1 /nobreak >nul
 curl -s -o nul http://127.0.0.1:8000/health || goto :wait
-curl -s -o nul http://127.0.0.1:5174 || goto :wait
+if defined NONODE goto :ready
+curl -s -o nul http://127.0.0.1:5174 && goto :ready
+REM Vite can be blocked (e.g. Windows Application Control). After ~60 s with the
+REM backend up, fall back to the pre-built frontend the backend serves at :8000.
+if %tries% lss 60 goto :wait
+echo   [info]  The Vite dev server on :5174 did not start; using the pre-built frontend on :8000.
+set "UI=http://localhost:8000"
 
-start "" http://localhost:5174
+:ready
+start "" %UI%
 echo.
 echo   Ready:
-echo     Main frontend        http://localhost:5174   (opened)
-echo     Classic frontend     http://localhost:5173
+echo     Main frontend        %UI%   (opened)
+if not defined NONODE echo     Classic frontend     http://localhost:5173
 echo     Streamlit console    http://localhost:8501
 echo     API + docs           http://localhost:8000/docs
 echo.
