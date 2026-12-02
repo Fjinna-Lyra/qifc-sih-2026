@@ -435,7 +435,7 @@ def render_optimizer_tab():
                 x=[res.best_compromise_solution.total_cost_usd],
                 y=[res.best_compromise_solution.total_ghg_emissions_tons],
                 mode="markers",
-                name="Recommended Knee-Point Solution",
+                name="Recommended Balanced Plan",
                 marker=dict(size=18, color="#F59E0B", symbol="diamond")
             ))
 

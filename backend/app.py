@@ -45,6 +45,49 @@ app = FastAPI(
     redoc_url="/redoc"
 )
 
+# ---------------------------------------------------------
+# Input validation: clean 4xx errors instead of silent defaults or 500s
+# ---------------------------------------------------------
+VALID_ALGORITHMS = {"QIEA", "NSGA2", "BOTH"}
+
+
+def _bad(detail: str, code: int = 422):
+    raise HTTPException(status_code=code, detail=detail)
+
+
+def validate_fuel(fuel: str) -> None:
+    if fuel not in FUEL_PROPERTIES:
+        _bad(f"Unknown fuel '{fuel}'. Valid: {', '.join(FUEL_PROPERTIES)}")
+
+
+def validate_route(route_id: str, custom_distance_nm: Optional[float] = None) -> None:
+    if custom_distance_nm is None and route_id not in MARITIME_ROUTES:
+        _bad(f"Unknown route '{route_id}'. Valid: {', '.join(MARITIME_ROUTES)} (or pass custom_distance_nm)", 404)
+
+
+def validate_optimization(req: OptimizationRequest) -> None:
+    if req.algorithm.upper() not in VALID_ALGORITHMS:
+        _bad(f"Unknown algorithm '{req.algorithm}'. Valid: {', '.join(sorted(VALID_ALGORITHMS))}")
+    validate_route(req.route_id, req.custom_distance_nm)
+    if req.allowed_fuels is not None:
+        if len(req.allowed_fuels) == 0:
+            _bad("allowed_fuels is empty: select at least one fuel")
+        for f in req.allowed_fuels:
+            validate_fuel(f)
+    vessels = CANDIDATE_VESSELS
+    if req.available_vessels is not None:
+        known = {v["vessel_id"] for v in CANDIDATE_VESSELS}
+        unknown = [v for v in req.available_vessels if v not in known]
+        if unknown:
+            _bad(f"Unknown vessel id(s): {', '.join(unknown)}")
+        if not req.available_vessels:
+            _bad("available_vessels is empty: select at least one vessel")
+        vessels = [v for v in CANDIDATE_VESSELS if v["vessel_id"] in req.available_vessels]
+    capacity = sum(v["cargo_capacity_tons"] for v in vessels)
+    if req.cargo_demand_tons > capacity:
+        _bad(f"Cargo demand {req.cargo_demand_tons:,.0f} t exceeds total fleet capacity {capacity:,.0f} t")
+
+
 # Configure CORS to permit connections from React (Vite 5173 / React 3000 / any origin)
 app.add_middleware(
     CORSMiddleware,
@@ -155,6 +198,8 @@ def get_sea_route(
         raise HTTPException(status_code=404, detail=f"Origin port '{from_port}' not found")
     if not dest:
         raise HTTPException(status_code=404, detail=f"Destination port '{to_port}' not found")
+    if from_port.upper() == to_port.upper():
+        raise HTTPException(status_code=400, detail="Origin and destination are the same port")
 
     try:
         return compute_sea_route(
@@ -223,6 +268,7 @@ def predict_fuel(req: FuelPredictionRequest) -> FuelPredictionResponse:
     ML Fuel Consumption Prediction via CatBoost.
     Predicts fuel consumption (tons), 95% confidence bounds, lifecycle GHG emissions, and IMO CII rating.
     """
+    validate_fuel(req.fuel_type)
     try:
         predictor = get_fuel_predictor()
         return predictor.predict_single(req)
@@ -235,6 +281,8 @@ def batch_predict_fuel(req: BatchPredictionRequest) -> List[Dict[str, Any]]:
     """
     Batch prediction for multiple voyages or fleet CSV records.
     """
+    for v in req.voyages:
+        validate_fuel(v.fuel_type)
     try:
         predictor = get_fuel_predictor()
         results = []
@@ -259,6 +307,7 @@ def optimize_fleet(req: OptimizationRequest) -> OptimizationResponse:
     - 'NSGA2': Classical Non-dominated Sorting Genetic Algorithm II Baseline
     Minimizes Operational Cost ($) and Lifecycle GHG Emissions (tons CO2-eq) subject to cargo demand and CII bounds.
     """
+    validate_optimization(req)
     try:
         if req.algorithm.upper() == "NSGA2":
             optimizer = get_nsga2_optimizer()
@@ -282,6 +331,7 @@ def run_benchmark(req: Optional[BenchmarkRequest] = None) -> Dict[str, Any]:
     """
     if req is None:
         req = BenchmarkRequest()
+    validate_route(req.route_id)
     try:
         return run_benchmark_suite(
             cargo_demand=req.cargo_demand_tons,

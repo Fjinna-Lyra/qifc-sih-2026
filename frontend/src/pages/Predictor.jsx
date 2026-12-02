@@ -160,7 +160,7 @@ export default function Predictor({ vessels, fuels, modelMetrics }) {
             <span>Hydrodynamic Propulsion &amp; Fuel Predictor</span>
           </h2>
           <p className="text-xs sm:text-sm text-ink-muted mt-0.5">
-            Physics-informed CatBoost regressor (R² = 0.988) computing voyage fuel, confidence bounds, and IMO CII compliance.
+            Physics-informed CatBoost regressor (test R² = 0.995) computing voyage fuel, confidence bounds, and IMO CII compliance.
           </p>
         </div>
 

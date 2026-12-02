@@ -207,5 +207,5 @@ def render_benchmark_tab():
         st.markdown("""
         **Directed Quantum Rotation Gate Dynamics**
         * Rotation gates U(delta theta) dynamically adjust amplitude phases toward non-dominated Pareto leaders without destroying unexplored state probabilities.
-        * Result: Faster convergence and superior exploration of trade-offs between bunker expenditure and zero-carbon fuel transitions.
+        * Aim: keep exploring trade-offs between bunker cost and zero-carbon fuels instead of converging early. The benchmark above shows how it actually compares in each run.
         """)

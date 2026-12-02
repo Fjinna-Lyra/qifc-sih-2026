@@ -1,0 +1,47 @@
+// Thin fetch client for the FastAPI backend (backend/app.py).
+const BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+
+async function req(path, { method = 'GET', body, params, signal } = {}) {
+  const url = new URL(BASE + path);
+  if (params) Object.entries(params).forEach(([k, v]) => v !== undefined && url.searchParams.set(k, v));
+  const res = await fetch(url, {
+    method,
+    signal,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail || detail; } catch { /* ignore */ }
+    throw new Error(`${res.status} · ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`);
+  }
+  return res.json();
+}
+
+export const api = {
+  health: () => req('/health'),
+  fuels: () => req('/fuels'),
+  vessels: () => req('/vessels'),
+  routes: () => req('/routes'),
+  ports: () => req('/ports'),
+  predict: (body, signal) => req('/predict', { method: 'POST', body, signal }),
+  batchPredict: (voyages, signal) => req('/batch-predict', { method: 'POST', body: { voyages }, signal }),
+  optimize: (body) => req('/optimize', { method: 'POST', body }),
+  benchmark: (body) => req('/benchmark', { method: 'POST', body }),
+  seaRoute: (from, to, speed = 14) => req('/api/route', { params: { from, to, speed_knots: speed } }),
+};
+
+export const FUEL_COLORS = {
+  HFO: '#ff8a4c',
+  LNG: '#ffc857',
+  Methanol: '#8be9a8',
+  Ammonia: '#6fb8ff',
+  Hydrogen: '#5cf2e6',
+};
+
+export const fmt = {
+  usd: (v) => '$' + Math.round(v).toLocaleString('en-US'),
+  usdK: (v) => '$' + (v / 1000).toFixed(v >= 100000 ? 0 : 1) + 'k',
+  t: (v, d = 1) => Number(v).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }),
+  pct: (v, d = 0) => (v > 0 ? '+' : '') + v.toFixed(d) + '%',
+};

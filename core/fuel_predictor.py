@@ -59,6 +59,10 @@ FEATURE_COLS = [
 CAT_FEATURES = ["vessel_type", "fuel_type", "weather_condition"]
 TARGET_COL = "fuel_consumption_tons"
 
+# Longest voyage in the training data (nm); see predict_single.
+MAX_TRAIN_DISTANCE_NM = 3500.0
+
+
 class FuelPredictor:
     """
     Predictive intelligence module utilizing CatBoost Regressor
@@ -232,10 +236,17 @@ class FuelPredictor:
         fuel_key = req.fuel_type if req.fuel_type in FUEL_PROPERTIES else "HFO"
         fuel_props = FUEL_PROPERTIES[fuel_key]
         
+        # Tree models can't extrapolate: beyond the longest training voyage the
+        # prediction goes flat. Predict at the edge and scale by distance instead
+        # (fuel burn per nm is roughly constant at a fixed speed and weather).
+        dist_cap = float(self.metadata.get("train_max_distance_nm", MAX_TRAIN_DISTANCE_NM))
+        model_dist = min(req.distance_nm, dist_cap)
+        dist_scale = req.distance_nm / model_dist
+
         input_data = pd.DataFrame([{
             "dwt": req.dwt,
             "speed_knots": req.speed_knots,
-            "distance_nm": req.distance_nm,
+            "distance_nm": model_dist,
             "wave_height_m": req.wave_height_m or 1.8,
             "wind_speed_knots": req.wind_speed_knots or 14.0,
             "current_speed_knots": req.current_speed_knots or 0.3,
@@ -250,12 +261,12 @@ class FuelPredictor:
         
         proc_input = self._format_input_features(input_data)
         raw_pred = float(self.model.predict(proc_input)[0])
-        raw_pred = max(raw_pred, 0.1)
+        raw_pred = max(raw_pred, 0.1) * dist_scale
         
         # Uncertainty bounds (approx 95% confidence from residual standard error)
         rmse = self.metadata.get("test_rmse", 1.8)
-        ci_lower = max(0.05, raw_pred - 1.96 * (rmse * 0.4))
-        ci_upper = raw_pred + 1.96 * (rmse * 0.4)
+        ci_lower = max(0.05, raw_pred - 1.96 * (rmse * 0.4) * dist_scale)
+        ci_upper = raw_pred + 1.96 * (rmse * 0.4) * dist_scale
         
         # Derived Metrics
         lhv = fuel_props["lhv_mj_per_kg"]

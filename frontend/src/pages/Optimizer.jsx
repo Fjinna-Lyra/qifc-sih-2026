@@ -148,7 +148,11 @@ export default function Optimizer({ routes, fuels, ports = [] }) {
     capacity: s.total_capacity_tons,
     vesselsCount: s.deployed_vessels.length,
     sol: s,
-    isKnee: results?.best_compromise_solution?.pareto_rank === s.pareto_rank,
+    // Every front point shares pareto_rank, so match the recommended plan by its objectives.
+    isKnee:
+      !!results?.best_compromise_solution &&
+      results.best_compromise_solution.total_cost_usd === s.total_cost_usd &&
+      results.best_compromise_solution.total_ghg_emissions_tons === s.total_ghg_emissions_tons,
   }));
 
   const gradeColors = {
@@ -466,7 +470,7 @@ export default function Optimizer({ routes, fuels, ports = [] }) {
                   return (
                     <div className="bg-background border border-border-subtle p-3 rounded-lg shadow-xl text-xs font-sans">
                       <div className="flex items-center justify-between gap-4 font-medium text-ink-primary mb-1">
-                        <span>Solution #{data.rank} {data.isKnee && '⭐ Knee Point'}</span>
+                        <span>Solution #{data.rank} {data.isKnee && '⭐ Balanced Plan'}</span>
                         <span className="px-1.5 py-0.5 rounded text-xs font-mono" style={{ backgroundColor: `${gradeColors[data.grade]}20`, color: gradeColors[data.grade] }}>
                           Grade {data.grade}
                         </span>
@@ -509,7 +513,7 @@ export default function Optimizer({ routes, fuels, ports = [] }) {
                 </h3>
                 {results?.best_compromise_solution?.pareto_rank === selectedSolution.pareto_rank && (
                   <span className="px-2 py-0.5 rounded bg-amber-950/40 text-amber-400 border border-amber-800/60 text-xs font-semibold">
-                    ⭐ Recommended Knee Point
+                    ⭐ Recommended Balanced Plan
                   </span>
                 )}
               </div>
@@ -605,7 +609,7 @@ export default function Optimizer({ routes, fuels, ports = [] }) {
                   <th className="p-2.5">Solutions</th>
                   <th className="p-2.5">Min Cost</th>
                   <th className="p-2.5">Min GHG</th>
-                  <th className="p-2.5">Knee CII</th>
+                  <th className="p-2.5">Balanced-plan CII</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80 font-mono">

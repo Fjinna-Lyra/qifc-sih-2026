@@ -1,0 +1,214 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api, fmt, FUEL_COLORS } from '../api.js';
+import { CORRIDOR_PORTS } from '../constants.js';
+import { Count, GradeRing, Range, Seg } from '../components/ui.jsx';
+
+function PortPicker({ label, ports, value, onPick }) {
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const hits = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    const list = s ? ports.filter((p) => p.name.toLowerCase().includes(s) || p.unlocode.toLowerCase().includes(s) || p.country.toLowerCase() === s) : ports;
+    return list.slice(0, 40);
+  }, [q, ports]);
+  return (
+    <div className="field" style={{ position: 'relative' }}>
+      <span className="label">{label}</span>
+      <input
+        className="input"
+        placeholder={value ? `${value.name} · ${value.unlocode}` : 'Search 247 major ports'}
+        value={q}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onChange={(e) => setQ(e.target.value)}
+      />
+      {open && (
+        <div className="list fade">
+          {hits.map((p) => (
+            <button key={p.unlocode} onMouseDown={() => { onPick(p); setQ(''); setOpen(false); }}>
+              <span>{p.name}</span><span>{p.unlocode}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SpeedCurve({ points, current }) {
+  if (!points.length) return <div style={{ height: 70 }} />;
+  const W = 300, H = 70, xs = points.map((p) => p.v), ys = points.map((p) => p.t);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const sx = (v) => 4 + ((v - x0) / (x1 - x0 || 1)) * (W - 8);
+  const sy = (t) => H - 6 - ((t - y0) / (y1 - y0 || 1)) * (H - 14);
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${sx(p.v)},${sy(p.t)}`).join(' ');
+  const cx = sx(Math.min(x1, Math.max(x0, current)));
+  return (
+    <svg className="chart" width="100%" viewBox={`0 0 ${W} ${H + 14}`} preserveAspectRatio="none" key={d}>
+      <path d={d} fill="none" stroke="var(--signal)" strokeWidth="1.2" className="draw" style={{ '--len': 600 }} />
+      <line x1={cx} x2={cx} y1={0} y2={H} stroke="var(--amber)" strokeDasharray="2 3" />
+      <text x={4} y={H + 12}>{x0} kn</text>
+      <text x={W - 4} y={H + 12} textAnchor="end">{x1} kn</text>
+    </svg>
+  );
+}
+
+export default function Voyage({ data, onScene, setError }) {
+  const { vessels, fuels, routes, ports, portIndex } = data;
+  const [mode, setMode] = useState('corridor');
+  const [routeId, setRouteId] = useState('R-01');
+  const [from, setFrom] = useState(portIndex.INNSA);
+  const [to, setTo] = useState(portIndex.SGSIN);
+  const [vesselId, setVesselId] = useState(vessels[0]?.vessel_id);
+  const [fuel, setFuel] = useState('LNG');
+  const [speed, setSpeed] = useState(14);
+  const [weather, setWeather] = useState('Moderate');
+  const [route, setRoute] = useState(null);
+  const [routing, setRouting] = useState(false);
+  const [pred, setPred] = useState(null);
+  const [curve, setCurve] = useState([]);
+  const vessel = vessels.find((v) => v.vessel_id === vesselId) || vessels[0];
+
+  // corridor -> endpoints
+  useEffect(() => {
+    if (mode !== 'corridor') return;
+    const [a, b] = CORRIDOR_PORTS[routeId] || [];
+    if (portIndex[a] && portIndex[b]) { setFrom(portIndex[a]); setTo(portIndex[b]); }
+  }, [mode, routeId, portIndex]);
+
+  // endpoints -> sea route (searoute on the backend)
+  useEffect(() => {
+    if (!from || !to || from.unlocode === to.unlocode) return;
+    let alive = true;
+    setRouting(true);
+    api.seaRoute(from.unlocode, to.unlocode, speed)
+      .then((r) => {
+        if (!alive) return;
+        setRoute(r);
+        onScene({ from: r.origin, to: r.destination, path: r.geojson.geometry.coordinates });
+      })
+      .catch((e) => alive && setError(e.message))
+      .finally(() => alive && setRouting(false));
+    return () => { alive = false; };
+    // speed only changes transit time; refetch is cheap and cached server-side
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [from?.unlocode, to?.unlocode]);
+
+  // keep speed inside the vessel's envelope
+  useEffect(() => {
+    if (vessel) setSpeed((s) => Math.min(vessel.max_speed, Math.max(vessel.min_speed, s)));
+  }, [vessel]);
+
+  const distance = route?.distance_nm;
+  const debounce = useRef();
+  useEffect(() => {
+    if (!vessel || !distance) return;
+    clearTimeout(debounce.current);
+    const ctl = new AbortController();
+    debounce.current = setTimeout(() => {
+      const base = { vessel_name: vessel.vessel_name, vessel_type: vessel.vessel_type, dwt: vessel.dwt, distance_nm: distance, fuel_type: fuel, weather_condition: weather, wave_height_m: { Calm: 0.8, Moderate: 2.0, Stormy: 4.5 }[weather] };
+      api.predict({ ...base, speed_knots: speed }, ctl.signal).then(setPred).catch((e) => e.name !== 'AbortError' && setError(e.message));
+      const n = 8, lo = vessel.min_speed, hi = vessel.max_speed;
+      const speeds = Array.from({ length: n }, (_, i) => +(lo + ((hi - lo) * i) / (n - 1)).toFixed(1));
+      api.batchPredict(speeds.map((s) => ({ ...base, speed_knots: s })), ctl.signal)
+        .then((r) => {
+          const rows = r.predictions || r.results || r;
+          if (Array.isArray(rows)) setCurve(rows.map((p, i) => ({ v: speeds[i], t: p.predicted_fuel_tons })));
+        })
+        .catch(() => {});
+    }, 260);
+    return () => { clearTimeout(debounce.current); ctl.abort(); };
+  }, [vessel, distance, fuel, speed, weather, setError]);
+
+  const days = distance ? distance / speed / 24 : null;
+
+  return (
+    <section className="chapter" style={{ paddingTop: 96 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 400px) 1fr minmax(300px, 360px)', gap: 40, alignItems: 'start', minHeight: '100%' }}>
+        {/* ---- left: brief ---- */}
+        <div className="chapter-enter">
+          <div className="eyebrow">02 — Voyage</div>
+          <h2 className="h2" style={{ marginTop: 12, fontSize: 'clamp(28px, 2.9vw, 44px)' }}>Every voyage,<br />predicted.</h2>
+          <p className="lede" style={{ marginTop: 10, fontSize: 14.5, lineHeight: 1.5 }}>Choose a lane, a ship and a fuel. The sea route is computed live and the CatBoost model prices the voyage in fuel, money and carbon.</p>
+
+          <div className="panel" style={{ marginTop: 18, display: 'grid', gap: 13, padding: '22px 20px 18px' }}>
+            <Seg options={[{ value: 'corridor', label: 'Green corridors' }, { value: 'custom', label: 'Any port' }]} value={mode} onChange={setMode} />
+            {mode === 'corridor' ? (
+              <label className="field">
+                <span className="label">Corridor</span>
+                <select className="select" value={routeId} onChange={(e) => setRouteId(e.target.value)}>
+                  {Object.entries(routes).map(([k, r]) => <option key={k} value={k}>{r.name}</option>)}
+                </select>
+              </label>
+            ) : (
+              <>
+                <PortPicker label="Origin" ports={ports} value={from} onPick={setFrom} />
+                <PortPicker label="Destination" ports={ports} value={to} onPick={setTo} />
+              </>
+            )}
+
+            <label className="field">
+              <span className="label">Vessel</span>
+              <select className="select" value={vesselId} onChange={(e) => setVesselId(e.target.value)}>
+                {vessels.map((v) => <option key={v.vessel_id} value={v.vessel_id}>{v.vessel_name} — {v.vessel_type}</option>)}
+              </select>
+            </label>
+
+            <div className="field">
+              <span className="label">Fuel</span>
+              <div className="chips">
+                {Object.keys(fuels).map((f) => (
+                  <button key={f} type="button" className={`chip ${fuel === f ? 'on' : ''}`} style={{ '--c': FUEL_COLORS[f] }} onClick={() => setFuel(f)}>
+                    <i />{f}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <Range label="Speed over ground" value={speed} min={vessel?.min_speed ?? 8} max={vessel?.max_speed ?? 22} step={0.5} onChange={setSpeed} format={(v) => `${v.toFixed(1)} kn`} />
+            <div className="field">
+              <span className="label">Sea state</span>
+              <Seg options={['Calm', 'Moderate', 'Stormy']} value={weather} onChange={setWeather} />
+            </div>
+          </div>
+        </div>
+
+        <div />
+
+        {/* ---- right: readout ---- */}
+        <div className="chapter-enter" style={{ display: 'grid', gap: 18 }}>
+          <div className="panel">
+            <div className="label">Route {routing && <span className="signal blink">· computing</span>}</div>
+            <div style={{ fontSize: 17, marginTop: 12, fontWeight: 300 }}>{route ? `${route.origin.name} → ${route.destination.name}` : '—'}</div>
+            <div className="stat-row" style={{ marginTop: 20, gap: 20, gridTemplateColumns: '1fr 1fr' }}>
+              <div className="stat sm"><span className="label">Distance</span><div className="num"><Count value={distance} />{distance && <span className="unit">NM</span>}</div></div>
+              <div className="stat sm"><span className="label">At sea</span><div className="num"><Count value={days} decimals={1} />{days && <span className="unit">DAYS</span>}</div></div>
+            </div>
+            <div className="sub mono muted" style={{ fontSize: 11, marginTop: 14, letterSpacing: '0.08em' }}>
+              {route?.straits_passed?.length ? `VIA ${route.straits_passed.join(' · ').toUpperCase()}` : 'OPEN WATER'}
+            </div>
+          </div>
+
+          <div className="panel">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <div className="stat">
+                <span className="label">Predicted fuel</span>
+                <div className="num"><Count value={pred?.predicted_fuel_tons} decimals={1} /><span className="unit">T</span></div>
+                <div className="sub">{pred ? `95% band ${fmt.t(pred.confidence_interval_tons[0])}–${fmt.t(pred.confidence_interval_tons[1])} t` : '…'}</div>
+              </div>
+              <GradeRing grade={pred?.cii_grade} size={118} sub={pred ? `CII ${pred.attained_cii}` : 'IMO CII'} />
+            </div>
+            <div className="rule" />
+            <div className="stat-row" style={{ gap: 20, gridTemplateColumns: '1fr 1fr' }}>
+              <div className="stat sm"><span className="label">CO₂e well-to-wake</span><div className="num" style={{ fontSize: 28 }}><Count value={pred?.lifecycle_ghg_emissions_tons} decimals={1} /><span className="unit">T</span></div></div>
+              <div className="stat sm"><span className="label">Fuel bill</span><div className="num" style={{ fontSize: 28 }}><Count value={pred?.fuel_cost_usd} prefix="$" /></div></div>
+            </div>
+            <div className="rule" />
+            <div className="label" style={{ marginBottom: 8 }}>Fuel vs speed · model sweep</div>
+            <SpeedCurve points={curve} current={speed} />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

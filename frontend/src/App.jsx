@@ -90,6 +90,7 @@ export default function App() {
             routes={routes}
             vessels={vessels}
             ports={ports}
+            fuels={fuels}
           />
         )}
 

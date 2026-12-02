@@ -3,11 +3,17 @@ import { ArrowRight, ArrowUpRight, Navigation, Ship } from 'lucide-react';
 import StatCard from '../components/StatCard';
 import { Panel } from '../components/Panel';
 
-export default function Overview({ setActiveTab, healthData, routes, vessels }) {
+export default function Overview({ setActiveTab, healthData, routes, vessels, fuels }) {
   const corridors = routes ? Object.entries(routes) : [];
   const candidateFleet = vessels || [];
 
   const r2Pct = ((healthData?.model_test_r2 || 0.9948) * 100).toFixed(2);
+
+  // Best well-to-wake GHG cut vs HFO, read from the backend's fuel catalogue.
+  const bestFuel = Object.entries(fuels || {}).reduce(
+    (best, [key, f]) => ((f.ghg_reduction_pct ?? 0) > (best?.pct ?? -1) ? { key, pct: f.ghg_reduction_pct } : best),
+    null
+  );
 
   return (
     <div className="space-y-6">
@@ -56,9 +62,9 @@ export default function Overview({ setActiveTab, healthData, routes, vessels }) 
         />
         <StatCard
           title="Max fuel abatement"
-          value="96.5%"
+          value={bestFuel ? `${bestFuel.pct}%` : '—'}
           unit="Well-to-wake"
-          delta="Green LH2 / NH3"
+          delta={bestFuel ? `Best: ${bestFuel.key}` : 'Loading fuels'}
           subtitle="vs HFO baseline"
         />
         <StatCard

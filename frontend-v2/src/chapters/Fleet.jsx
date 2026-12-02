@@ -1,0 +1,170 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api, fmt, FUEL_COLORS } from '../api.js';
+import Frontier from '../components/Frontier.jsx';
+import { Count, GenTicker, Range, Seg } from '../components/ui.jsx';
+
+let lastRun = null; // survive chapter switches
+
+export default function Fleet({ data, setError }) {
+  const { routes, fuels } = data;
+  const [cargo, setCargo] = useState(lastRun?.cargo ?? 65000);
+  const [routeId, setRouteId] = useState(lastRun?.routeId ?? 'R-01');
+  const [algo, setAlgo] = useState(lastRun?.algo ?? 'QIEA');
+  const [allowed, setAllowed] = useState(lastRun?.allowed ?? Object.keys(fuels));
+  const [res, setRes] = useState(lastRun?.res ?? null);
+  const [sel, setSel] = useState(lastRun?.sel ?? null);
+  const [running, setRunning] = useState(false);
+  const gens = 40;
+
+  const run = useCallback(async () => {
+    setRunning(true);
+    try {
+      const t0 = performance.now();
+      const r = await api.optimize({ cargo_demand_tons: cargo, route_id: routeId, algorithm: algo, allowed_fuels: allowed, generations: gens, pop_size: 30 });
+      // let the evolution ticker play out — the result itself is not altered
+      await new Promise((ok) => setTimeout(ok, Math.max(0, 1100 - (performance.now() - t0))));
+      const front = [...r.pareto_front].sort((a, b) => a.total_cost_usd - b.total_cost_usd);
+      const bal = front.findIndex((s) => s.total_cost_usd === r.best_compromise_solution.total_cost_usd && s.total_ghg_emissions_tons === r.best_compromise_solution.total_ghg_emissions_tons);
+      const out = { ...r, front, balanced: bal < 0 ? 0 : bal };
+      setRes(out);
+      setSel(out.balanced);
+      lastRun = { cargo, routeId, algo, allowed, res: out, sel: out.balanced };
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setRunning(false);
+    }
+  }, [cargo, routeId, algo, allowed, setError]);
+
+  useEffect(() => { if (!res) run(); /* first visit */ }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (lastRun) lastRun.sel = sel; }, [sel]);
+
+  const front = res?.front || [];
+  const plan = sel != null ? front[sel] : null;
+  const cheapest = front[0];
+  const cleanest = front.length ? front.reduce((a, b) => (b.total_ghg_emissions_tons < a.total_ghg_emissions_tons ? b : a)) : null;
+
+  const exportPlan = () => {
+    if (!plan) return;
+    const blob = new Blob([JSON.stringify({ route: routes[routeId]?.name, cargo_tons: cargo, algorithm: res.algorithm_used, plan }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `qifc-plan-${routeId}-${Math.round(cargo / 1000)}kt.json`;
+    a.click();
+  };
+
+  return (
+    <section className="chapter" style={{ paddingTop: 92 }}>
+      <div className="chapter-enter" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: 40, flexWrap: 'wrap' }}>
+        <div>
+          <div className="eyebrow">03 — Fleet</div>
+          <h2 className="h2" style={{ marginTop: 12, fontSize: 'clamp(28px, 2.9vw, 44px)' }}>
+            {front.length ? <><Count value={front.length} /> ways to move {fmt.t(cargo / 1000, 0)}k tonnes.</> : 'Find the frontier.'}<br />
+            <span className="muted">You choose the trade-off.</span>
+          </h2>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
+          <GenTicker running={running} total={gens} />
+          {!running && res && <span className="label">{res.algorithm_used.split(' ')[0]} · {res.execution_time_seconds}s · {front.length} non-dominated plans</span>}
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(320px, 380px)', gap: 26, marginTop: 24 }}>
+        <div className="chapter-enter" style={{ display: 'grid', gap: 18 }}>
+          {/* controls strip */}
+          <div className="panel" style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.3fr auto', gap: '18px 30px', alignItems: 'end', padding: 22 }}>
+            <Range label="Cargo demand" value={cargo} min={10000} max={150000} step={5000} onChange={setCargo} format={(v) => `${v.toLocaleString()} t`} />
+            <label className="field">
+              <span className="label">Corridor</span>
+              <select className="select" value={routeId} onChange={(e) => setRouteId(e.target.value)}>
+                {Object.entries(routes).map(([k, r]) => <option key={k} value={k}>{r.name} · {r.distance_nm.toLocaleString()} nm</option>)}
+              </select>
+            </label>
+            <button className="btn solid" disabled={running || !allowed.length} onClick={run}>{running ? 'Evolving' : 'Engage'} <span className="arrow">→</span></button>
+            <div className="field" style={{ gridColumn: '1 / 3' }}>
+              <span className="label">Permitted fuels</span>
+              <div className="chips">
+                {Object.keys(fuels).map((f) => {
+                  const on = allowed.includes(f);
+                  return (
+                    <button key={f} type="button" className={`chip ${on ? 'on' : ''}`} style={{ '--c': FUEL_COLORS[f] }}
+                      onClick={() => setAllowed(on ? allowed.filter((x) => x !== f) : [...allowed, f])}>
+                      <i />{f}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="field">
+              <span className="label">Engine</span>
+              <Seg options={[{ value: 'QIEA', label: 'Quantum-inspired' }, { value: 'NSGA2', label: 'NSGA-II' }]} value={algo} onChange={setAlgo} />
+            </div>
+          </div>
+
+          {/* frontier */}
+          <div className={`panel ${running ? 'scan' : ''}`} style={{ paddingBottom: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+              <span className="label">Pareto frontier · click a plan</span>
+              <span className="label"><span style={{ color: 'var(--sun)' }}>●</span> balanced plan &nbsp; <span className="signal">●</span> trade-off option</span>
+            </div>
+            {front.length ? (
+              <Frontier
+                series={[{ key: 'front', color: '#5cf2e6', points: front.map((s) => ({ x: s.total_cost_usd, y: s.total_ghg_emissions_tons })) }]}
+                selected={sel}
+                highlight={res.balanced}
+                onSelect={setSel}
+                xFmt={fmt.usdK}
+                yFmt={(v) => fmt.t(v, 0)}
+                height={Math.max(250, Math.min(380, window.innerHeight - 620))}
+              />
+            ) : (
+              <div style={{ height: 280, display: 'grid', placeItems: 'center' }} className="label">{running ? 'Searching deployment space…' : 'No feasible plan for these settings'}</div>
+            )}
+          </div>
+        </div>
+
+        {/* selected plan */}
+        <aside className="chapter-enter">
+          <div className="panel" key={sel} style={{ minHeight: '100%' }}>
+            {plan ? (
+              <div className="reveal">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className={sel === res.balanced ? 'eyebrow' : 'eyebrow cyan'}>
+                    {sel === res.balanced ? '◉ Balanced plan' : `Plan ${sel + 1} of ${front.length}`}
+                  </span>
+                  <span className="sticker">CII {plan.fleet_cii_rating}</span>
+                </div>
+                <div className="stat" style={{ marginTop: 24 }}>
+                  <span className="label">Voyage cost</span>
+                  <div className="num"><Count value={plan.total_cost_usd} prefix="$" /></div>
+                  <div className="sub">{cheapest && plan !== cheapest ? `${fmt.pct(((plan.total_cost_usd - cheapest.total_cost_usd) / cheapest.total_cost_usd) * 100, 1)} vs cheapest plan` : 'cheapest plan on the frontier'}</div>
+                </div>
+                <div className="stat" style={{ marginTop: 26 }}>
+                  <span className="label">CO₂e emitted</span>
+                  <div className="num signal"><Count value={plan.total_ghg_emissions_tons} decimals={1} /><span className="unit">T</span></div>
+                  <div className="sub">{cheapest && plan !== cheapest ? `${fmt.pct(((plan.total_ghg_emissions_tons - cheapest.total_ghg_emissions_tons) / cheapest.total_ghg_emissions_tons) * 100, 0)} vs cheapest plan` : cleanest ? `cleanest option: ${fmt.t(cleanest.total_ghg_emissions_tons)} t` : ''}</div>
+                </div>
+                <div className="rule" />
+                <div className="label" style={{ marginBottom: 14 }}>Deployment · {plan.deployed_vessels.length} vessel{plan.deployed_vessels.length > 1 ? 's' : ''} · {plan.demand_satisfied_pct}% of demand</div>
+                {plan.deployed_vessels.map((v) => (
+                  <div key={v.vessel_id} style={{ padding: '14px 0', borderTop: '1px solid var(--line)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                      <span style={{ fontSize: 15 }}>{v.vessel_name}</span>
+                      <span className="mono" style={{ fontSize: 11, color: FUEL_COLORS[v.fuel_type], letterSpacing: '0.14em' }}>● {v.fuel_type.toUpperCase()}</span>
+                    </div>
+                    <div className="mono muted" style={{ fontSize: 11, marginTop: 6, letterSpacing: '0.05em' }}>
+                      {v.speed_knots} kn · {v.voyage_days} d · {fmt.t(v.fuel_consumption_tons)} t fuel · {fmt.t(v.ghg_emissions_tons)} t CO₂e{v.shore_power_used ? ' · shore power' : ''}
+                    </div>
+                  </div>
+                ))}
+                <button className="btn ghost" style={{ marginTop: 24, width: '100%', justifyContent: 'center' }} onClick={exportPlan}>Export plan · JSON</button>
+              </div>
+            ) : (
+              <div className="label">Run the optimiser to see plans.</div>
+            )}
+          </div>
+        </aside>
+      </div>
+    </section>
+  );
+}

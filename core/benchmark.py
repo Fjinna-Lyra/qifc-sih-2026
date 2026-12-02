@@ -66,6 +66,29 @@ def calculate_hypervolume(solutions: List[Any], ref_point: Tuple[float, float] =
         
     return round(float(hv), 2)
 
+def _build_verdict(speedup_pct: float, cost_adv: float, emis_adv: float, s_qiea: float, s_nsga2: float) -> str:
+    """Plain-language verdict written from this run's numbers (positive advantage = QIEA better)."""
+    wins, losses = [], []
+    (wins if speedup_pct > 0 else losses).append(f"{'faster' if speedup_pct > 0 else 'slower'} by {abs(speedup_pct):.1f}%")
+    if abs(cost_adv) >= 1:
+        (wins if cost_adv > 0 else losses).append(f"min cost {'lower' if cost_adv > 0 else 'higher'} by ${abs(cost_adv):,.0f}")
+    if abs(emis_adv) >= 0.01:
+        (wins if emis_adv > 0 else losses).append(f"min emissions {'lower' if emis_adv > 0 else 'higher'} by {abs(emis_adv):,.2f} t")
+    (wins if s_qiea < s_nsga2 else losses).append("more evenly spread front" if s_qiea < s_nsga2 else "less evenly spread front")
+    if not losses:
+        head = "QIEA led NSGA-II on every metric in this run"
+    elif not wins:
+        head = "NSGA-II led QIEA on every metric in this run"
+    else:
+        head = "Mixed result in this run"
+    parts = []
+    if wins:
+        parts.append("QIEA " + ", ".join(wins))
+    if losses:
+        parts.append("QIEA " + ", ".join(losses))
+    return f"{head}: " + "; ".join(parts) + ". Results vary with seed, scenario and generation budget."
+
+
 def run_benchmark_suite(
     cargo_demand: float = 65000.0,
     route_id: str = "R-01",
@@ -147,7 +170,7 @@ def run_benchmark_suite(
             "qiea_cost_advantage_usd": round(n_best_cost - q_best_cost, 2),
             "qiea_emissions_advantage_tons": round(n_best_emissions - q_best_emissions, 2),
             "diversity_advantage": "QIEA" if s_qiea < s_nsga2 else "NSGA-II",
-            "verdict": "QIEA exhibits superior exploration diversity via Q-bit superposition and faster convergence to the non-dominated Pareto frontier without getting trapped in local minima."
+            "verdict": _build_verdict(speedup_pct, n_best_cost - q_best_cost, n_best_emissions - q_best_emissions, s_qiea, s_nsga2)
         }
     }
     return summary
