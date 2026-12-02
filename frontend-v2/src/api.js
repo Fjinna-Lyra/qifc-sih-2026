@@ -28,8 +28,17 @@ export const api = {
   batchPredict: (voyages, signal) => req('/batch-predict', { method: 'POST', body: { voyages }, signal }),
   optimize: (body) => req('/optimize', { method: 'POST', body }),
   benchmark: (body) => req('/benchmark', { method: 'POST', body }),
+  carbonEconomics: (params) => req('/carbon-economics', { params }),
   seaRoute: (from, to, speed = 14) => req('/api/route', { params: { from, to, speed_knots: speed } }),
 };
+
+// One colour per optimiser engine (backend keys).
+export const ENGINES = [
+  { key: 'qiea', algo: 'QIEA', label: 'QIEA', color: '#5cf2e6' },
+  { key: 'nsga2', algo: 'NSGA2', label: 'NSGA-II', color: '#ff8a9a' },
+  { key: 'qpso', algo: 'QPSO', label: 'QPSO', color: '#ffd23f' },
+  { key: 'hybrid', algo: 'HYBRID', label: 'Hybrid', color: '#b9a4ff' },
+];
 
 export const FUEL_COLORS = {
   HFO: '#ff8a4c',

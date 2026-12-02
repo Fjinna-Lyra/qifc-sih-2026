@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, fmt, FUEL_COLORS } from '../api.js';
+import { api, ENGINES, fmt, FUEL_COLORS } from '../api.js';
 import Frontier from '../components/Frontier.jsx';
 import { Count, GenTicker, Range, Seg } from '../components/ui.jsx';
 
@@ -10,6 +10,7 @@ export default function Fleet({ data, setError }) {
   const [cargo, setCargo] = useState(lastRun?.cargo ?? 65000);
   const [routeId, setRouteId] = useState(lastRun?.routeId ?? 'R-01');
   const [algo, setAlgo] = useState(lastRun?.algo ?? 'QIEA');
+  const [tax, setTax] = useState(lastRun?.tax ?? 0);
   const [allowed, setAllowed] = useState(lastRun?.allowed ?? Object.keys(fuels));
   const [res, setRes] = useState(lastRun?.res ?? null);
   const [sel, setSel] = useState(lastRun?.sel ?? null);
@@ -20,21 +21,21 @@ export default function Fleet({ data, setError }) {
     setRunning(true);
     try {
       const t0 = performance.now();
-      const r = await api.optimize({ cargo_demand_tons: cargo, route_id: routeId, algorithm: algo, allowed_fuels: allowed, generations: gens, pop_size: 30 });
+      const r = await api.optimize({ cargo_demand_tons: cargo, route_id: routeId, algorithm: algo, allowed_fuels: allowed, carbon_tax_per_ton: tax, generations: gens, pop_size: 30 });
       // let the evolution ticker play out — the result itself is not altered
       await new Promise((ok) => setTimeout(ok, Math.max(0, 1100 - (performance.now() - t0))));
       const front = [...r.pareto_front].sort((a, b) => a.total_cost_usd - b.total_cost_usd);
       const bal = front.findIndex((s) => s.total_cost_usd === r.best_compromise_solution.total_cost_usd && s.total_ghg_emissions_tons === r.best_compromise_solution.total_ghg_emissions_tons);
-      const out = { ...r, front, balanced: bal < 0 ? 0 : bal };
+      const out = { ...r, front, tax, balanced: bal < 0 ? 0 : bal };
       setRes(out);
       setSel(out.balanced);
-      lastRun = { cargo, routeId, algo, allowed, res: out, sel: out.balanced };
+      lastRun = { cargo, routeId, algo, tax, allowed, res: out, sel: out.balanced };
     } catch (e) {
       setError(e.message);
     } finally {
       setRunning(false);
     }
-  }, [cargo, routeId, algo, allowed, setError]);
+  }, [cargo, routeId, algo, tax, allowed, setError]);
 
   useEffect(() => { if (!res) run(); /* first visit */ }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (lastRun) lastRun.sel = sel; }, [sel]);
@@ -97,7 +98,10 @@ export default function Fleet({ data, setError }) {
             </div>
             <div className="field">
               <span className="label">Engine</span>
-              <Seg options={[{ value: 'QIEA', label: 'Quantum-inspired' }, { value: 'NSGA2', label: 'NSGA-II' }]} value={algo} onChange={setAlgo} />
+              <Seg options={ENGINES.map((e) => ({ value: e.algo, label: e.label }))} value={algo} onChange={setAlgo} />
+            </div>
+            <div style={{ gridColumn: '1 / 3' }}>
+              <Range label="Carbon tax" value={tax} min={0} max={300} step={10} onChange={setTax} format={(v) => (v ? `$${v} / t CO₂ · added to cost` : 'none')} />
             </div>
           </div>
 
@@ -135,7 +139,7 @@ export default function Fleet({ data, setError }) {
                   <span className="sticker">CII {plan.fleet_cii_rating}</span>
                 </div>
                 <div className="stat" style={{ marginTop: 24 }}>
-                  <span className="label">Voyage cost</span>
+                  <span className="label">Voyage cost{res.tax ? ` · incl. $${res.tax}/t carbon tax` : ''}</span>
                   <div className="num"><Count value={plan.total_cost_usd} prefix="$" /></div>
                   <div className="sub">{cheapest && plan !== cheapest ? `${fmt.pct(((plan.total_cost_usd - cheapest.total_cost_usd) / cheapest.total_cost_usd) * 100, 1)} vs cheapest plan` : 'cheapest plan on the frontier'}</div>
                 </div>

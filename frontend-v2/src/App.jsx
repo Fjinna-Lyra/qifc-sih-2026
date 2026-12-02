@@ -20,7 +20,7 @@ export default function App() {
     { label: 'CATBOOST FUEL PREDICTOR', value: null },
     { label: 'GLOBAL PORT REGISTRY', value: null },
     { label: 'FLEET · FUELS · CORRIDORS', value: null },
-    { label: 'QIEA OPTIMISER', value: null },
+    { label: 'OPTIMISERS · QIEA · NSGA-II · QPSO · HYBRID', value: null },
   ]);
   const [booted, setBooted] = useState(false);
   const [online, setOnline] = useState(false);
