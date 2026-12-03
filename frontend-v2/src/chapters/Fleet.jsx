@@ -5,6 +5,31 @@ import { Count, GenTicker, Range, Seg } from '../components/ui.jsx';
 
 let lastRun = null; // survive chapter switches
 
+const pctChange = (a, b) => Math.round(((a - b) / b) * 100);
+const list = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+// Plain-language summary of one optimiser run, written from its own Pareto front.
+function summarise(res, front, cheapest, cleanest, cargo, routeName) {
+  const engine = res.algorithm_used.split(' ')[0];
+  if (!front.length) return 'No plan can move this cargo with these fuels. Allow more fuels or lower the cargo.';
+  const head = `${engine} found ${front.length} plan${front.length > 1 ? 's' : ''} that move ${fmt.t(cargo / 1000, 0)}k t on ${routeName}${res.tax ? `, with a $${res.tax}/t carbon tax included in cost` : ''}.`;
+  if (front.length === 1) return `${head} Only one plan is possible, so there is no trade-off to choose.`;
+  const out = [head];
+  out.push(`The cheapest costs ${fmt.usdK(cheapest.total_cost_usd)} and emits ${fmt.t(cheapest.total_ghg_emissions_tons, 0)} t CO₂e; the cleanest cuts that by ${-pctChange(cleanest.total_ghg_emissions_tons, cheapest.total_ghg_emissions_tons)}% for ${pctChange(cleanest.total_cost_usd, cheapest.total_cost_usd)}% more money.`);
+  const bal = front[res.balanced];
+  if (bal && bal !== cheapest && bal !== cleanest) {
+    const mix = {};
+    bal.deployed_vessels.forEach((v) => { mix[v.fuel_type] = (mix[v.fuel_type] || 0) + 1; });
+    const n = bal.deployed_vessels.length;
+    const kinds = Object.entries(mix);
+    const ships = kinds.length === 1
+      ? (n === 1 ? `1 ship on ${kinds[0][0]}` : `${n} ships, all on ${kinds[0][0]}`)
+      : `${n} ships (${list(kinds.map(([f, k]) => `${k} on ${f}`))})`;
+    out.push(`Recommended: the balanced plan cuts CO₂e by ${-pctChange(bal.total_ghg_emissions_tons, cheapest.total_ghg_emissions_tons)}% for ${pctChange(bal.total_cost_usd, cheapest.total_cost_usd)}% more, CII grade ${bal.fleet_cii_rating}, using ${ships}.`);
+  }
+  return out.join(' ');
+}
+
 export default function Fleet({ data, setError }) {
   const { routes, fuels } = data;
   const [cargo, setCargo] = useState(lastRun?.cargo ?? 65000);
@@ -26,7 +51,7 @@ export default function Fleet({ data, setError }) {
       await new Promise((ok) => setTimeout(ok, Math.max(0, 1100 - (performance.now() - t0))));
       const front = [...r.pareto_front].sort((a, b) => a.total_cost_usd - b.total_cost_usd);
       const bal = front.findIndex((s) => s.total_cost_usd === r.best_compromise_solution.total_cost_usd && s.total_ghg_emissions_tons === r.best_compromise_solution.total_ghg_emissions_tons);
-      const out = { ...r, front, tax, balanced: bal < 0 ? 0 : bal };
+      const out = { ...r, front, tax, cargo, routeId, balanced: bal < 0 ? 0 : bal };
       setRes(out);
       setSel(out.balanced);
       lastRun = { cargo, routeId, algo, tax, allowed, res: out, sel: out.balanced };
@@ -58,10 +83,12 @@ export default function Fleet({ data, setError }) {
     <section className="chapter" style={{ paddingTop: 92 }}>
       <div className="chapter-enter" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', gap: 40, flexWrap: 'wrap' }}>
         <div>
-          <div className="eyebrow">03 — Fleet</div>
-          <h2 className="h2" style={{ marginTop: 12, fontSize: 'clamp(28px, 2.9vw, 44px)' }}>
-            {front.length ? <><Count value={front.length} /> ways to move {fmt.t(cargo / 1000, 0)}k tonnes.</> : 'Find the frontier.'}<br />
-            <span className="muted">You choose the trade-off.</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            <div className="eyebrow">03 — Fleet</div>
+            <span className="label">You choose the trade-off</span>
+          </div>
+          <h2 className="h2" style={{ marginTop: 10, fontSize: 'clamp(26px, 2.5vw, 38px)' }}>
+            {front.length ? <><Count value={front.length} /> ways to move {fmt.t(cargo / 1000, 0)}k tonnes.</> : 'Find the frontier.'}
           </h2>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
@@ -70,7 +97,15 @@ export default function Fleet({ data, setError }) {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(320px, 380px)', gap: 26, marginTop: 24 }}>
+      {/* run summary */}
+      <div className="panel chapter-enter" style={{ marginTop: 14, padding: '10px 18px', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: 14, alignItems: 'baseline' }}>
+        <span className="sticker" style={{ alignSelf: 'start' }}>{running ? 'EVOLVING' : 'SUMMARY'}</span>
+        <div style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--ink)' }}>
+          {running ? 'Searching fleet deployments…' : res ? summarise(res, front, cheapest, cleanest, res.cargo ?? cargo, routes[res.routeId ?? routeId]?.name ?? routeId) : 'Press Engage to run the optimiser.'}
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(320px, 380px)', gap: 26, marginTop: 14 }}>
         <div className="chapter-enter" style={{ display: 'grid', gap: 18 }}>
           {/* controls strip */}
           <div className="panel" style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.3fr auto', gap: '18px 30px', alignItems: 'end', padding: 22 }}>

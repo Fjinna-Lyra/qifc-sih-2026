@@ -57,24 +57,33 @@ def calculate_hypervolume(solutions: List[Any], ref_point: Tuple[float, float] =
 
 def _build_verdict(speedup_pct: float, cost_adv: float, emis_adv: float, s_qiea: float, s_nsga2: float) -> str:
     """Plain-language verdict written from this run's numbers (positive advantage = QIEA better)."""
-    wins, losses = [], []
+    wins, losses, ties = [], [], []
     (wins if speedup_pct > 0 else losses).append(f"{'faster' if speedup_pct > 0 else 'slower'} by {abs(speedup_pct):.1f}%")
     if abs(cost_adv) >= 1:
         (wins if cost_adv > 0 else losses).append(f"min cost {'lower' if cost_adv > 0 else 'higher'} by ${abs(cost_adv):,.0f}")
+    else:
+        ties.append("cheapest plan")
     if abs(emis_adv) >= 0.01:
         (wins if emis_adv > 0 else losses).append(f"min emissions {'lower' if emis_adv > 0 else 'higher'} by {abs(emis_adv):,.2f} t")
-    (wins if s_qiea < s_nsga2 else losses).append("more evenly spread front" if s_qiea < s_nsga2 else "less evenly spread front")
-    if not losses:
-        head = "QIEA led NSGA-II on every metric in this run"
-    elif not wins:
-        head = "NSGA-II led QIEA on every metric in this run"
     else:
+        ties.append("cleanest plan")
+    if abs(s_qiea - s_nsga2) > 1e-9:  # an exact tie is neither a win nor a loss
+        (wins if s_qiea < s_nsga2 else losses).append("more evenly spread front" if s_qiea < s_nsga2 else "less evenly spread front")
+    else:
+        ties.append("spread")
+    if wins and losses:
         head = "Mixed result in this run"
+    elif ties:
+        head = f"{'QIEA' if wins else 'NSGA-II'} ahead of {'NSGA-II' if wins else 'QIEA'} in this run"
+    else:
+        head = "QIEA led NSGA-II on every metric in this run" if wins else "NSGA-II led QIEA on every metric in this run"
     parts = []
     if wins:
         parts.append("QIEA " + ", ".join(wins))
     if losses:
         parts.append("QIEA " + ", ".join(losses))
+    if ties:
+        parts.append("tied on " + (", ".join(ties[:-1]) + " and " + ties[-1] if len(ties) > 1 else ties[0]))
     return f"{head}: " + "; ".join(parts) + ". Results vary with seed, scenario and generation budget."
 
 def _run_engine_n_times(
