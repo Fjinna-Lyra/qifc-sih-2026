@@ -6,7 +6,6 @@ Free Open-Source Sea & Door-to-Door Routing Engine.
 - Road/Rail legs: OSRM public driving router + estimated rail transit.
 """
 
-import copy
 import json
 import os
 import sqlite3
@@ -16,7 +15,6 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 import searoute as sr
-from searoute.classes.marnet import Marnet
 from shapely.geometry import LineString
 
 from core.ports_data import haversine_nm
@@ -30,18 +28,29 @@ USER_AGENT = os.getenv("ROUTING_USER_AGENT", "SchrodingersFleet-GreenOptimizer/1
 STRAIT_BOXES: List[Tuple[str, Tuple[float, float, float, float]]] = [
     ("Suez Canal", (32.0, 29.8, 32.7, 31.4)),
     ("Bab-el-Mandeb", (43.1, 12.3, 43.7, 13.0)),
-    ("Strait of Malacca", (99.5, 1.0, 104.2, 5.5)),
+    # Strait proper only: stops west of the Singapore Strait so a route that reaches
+    # Singapore from the south (via Sunda) is not labelled as a Malacca transit.
+    ("Strait of Malacca", (98.0, 1.5, 103.0, 6.0)),
+    ("Sunda Strait", (105.4, -6.5, 106.3, -5.5)),
     ("Panama Canal", (-80.1, 8.8, -79.4, 9.5)),
     ("Strait of Gibraltar", (-6.0, 35.7, -5.2, 36.2)),
     ("Strait of Hormuz", (55.8, 25.8, 57.0, 26.8)),
     ("English Channel", (-4.5, 49.5, 1.8, 51.2)),
     ("Cape of Good Hope", (17.5, -35.5, 21.0, -33.8)),
+    ("Strait of Magellan", (-75.5, -54.5, -68.3, -52.0)),
+    ("Cape Horn", (-70.0, -60.0, -63.0, -55.0)),
 ]
+
+
+class RouteUnavailableError(ValueError):
+    """No sea path exists between the ports with the requested passages closed."""
 
 _db_lock = threading.Lock()
 _nominatim_lock = threading.Lock()
 _last_nominatim_ts = 0.0
-_marnet_no_malacca: Optional[Marnet] = None
+
+# Bump when routing or strait labelling changes so stale cached routes are not served.
+ROUTE_CACHE_VERSION = "v3"
 
 
 def _get_cache_conn() -> sqlite3.Connection:
@@ -73,35 +82,6 @@ def _cache_set(key: str, data: Dict[str, Any]) -> None:
         conn.close()
 
 
-def _get_marnet_without_malacca() -> Marnet:
-    """Builds a cached Marnet graph with Strait of Malacca edges removed."""
-    global _marnet_no_malacca
-    if _marnet_no_malacca is not None:
-        return _marnet_no_malacca
-
-    m = copy.deepcopy(sr.from_nodes_edges_set(sr.M) if hasattr(sr, "from_nodes_edges_set") else Marnet())
-    if len(m.nodes) == 0:
-        from searoute.data import marnet_data
-        m = copy.deepcopy(marnet_data) if hasattr(marnet_data, "nodes") else Marnet()
-
-    # Fallback: copy default searoute marnet graph if available
-    if len(m.edges) == 0 and hasattr(sr, "M"):
-        m = copy.deepcopy(sr.M)
-
-    min_lng, min_lat, max_lng, max_lat = 99.5, 1.0, 104.2, 5.5
-    to_remove = []
-    for u, v in list(m.edges()):
-        u_lng, u_lat = u[0], u[1]
-        v_lng, v_lat = v[0], v[1]
-        if (min_lng <= u_lng <= max_lng and min_lat <= u_lat <= max_lat) or (
-            min_lng <= v_lng <= max_lng and min_lat <= v_lat <= max_lat
-        ):
-            to_remove.append((u, v))
-    m.remove_edges_from(to_remove)
-    _marnet_no_malacca = m
-    return m
-
-
 def _path_distance_nm(coords: List[List[float]]) -> float:
     """Computes total route distance in nautical miles along a [lng, lat] path."""
     total = 0.0
@@ -120,7 +100,8 @@ def _detect_straits(coords: List[List[float]]) -> List[str]:
     found: List[str] = []
     for name, (min_lng, min_lat, max_lng, max_lat) in STRAIT_BOXES:
         for pt in coords:
-            lng, lat = pt[0], pt[1]
+            # searoute keeps longitudes continuous across the antimeridian (e.g. 241.9 = -118.1)
+            lng, lat = ((pt[0] + 180.0) % 360.0) - 180.0, pt[1]
             if min_lng <= lng <= max_lng and min_lat <= lat <= max_lat:
                 found.append(name)
                 break
@@ -150,7 +131,7 @@ def compute_sea_route(
     """Computes sea route GeoJSON, distance (nm & km), transit days, and straits passed."""
     orig_code = origin_port.get("unlocode") or origin_port["id"]
     dest_code = dest_port.get("unlocode") or dest_port["id"]
-    cache_key = f"sea:{orig_code}:{dest_code}:{speed_knots}:{avoid_suez}:{avoid_panama}:{avoid_malacca}"
+    cache_key = f"sea:{ROUTE_CACHE_VERSION}:{orig_code}:{dest_code}:{speed_knots}:{avoid_suez}:{avoid_panama}:{avoid_malacca}"
 
     cached = _cache_get(cache_key)
     if cached:
@@ -161,6 +142,8 @@ def compute_sea_route(
         restrictions.extend(["suez", "babalmandab"])
     if avoid_panama:
         restrictions.append("panama")
+    if avoid_malacca:
+        restrictions.append("malacca")  # reroutes via the Sunda Strait (needs searoute >= 1.6)
 
     kwargs: Dict[str, Any] = {
         "origin": [origin_port["lng"], origin_port["lat"]],
@@ -171,14 +154,17 @@ def compute_sea_route(
         "restrictions": restrictions,
     }
 
-    if avoid_malacca:
-        try:
-            kwargs["M"] = _get_marnet_without_malacca()
-        except Exception:
-            pass
-
     feature = sr.searoute(**kwargs)
     raw_coords = [[round(c[0], 5), round(c[1], 5)] for c in feature["geometry"]["coordinates"]]
+
+    # With the network cut (e.g. a Red Sea port while Bab-el-Mandeb is closed) searoute finds no
+    # graph path and returns just [origin, destination]: a straight line over land. Refuse it.
+    if len(raw_coords) <= 2 and haversine_nm(origin_port["lat"], origin_port["lng"], dest_port["lat"], dest_port["lng"]) > 50:
+        closed = [n for n, on in (("Suez/Red Sea", avoid_suez), ("Panama", avoid_panama), ("Malacca", avoid_malacca)) if on]
+        raise RouteUnavailableError(
+            f"No sea route from {origin_port.get('name', orig_code)} to {dest_port.get('name', dest_code)}"
+            + (f" with {', '.join(closed)} closed" if closed else "")
+        )
 
     dist_nm = _path_distance_nm(raw_coords)
     if dist_nm <= 0.0:

@@ -75,6 +75,9 @@ export default function Voyage({ data, onScene, setError }) {
   const [weather, setWeather] = useState('Moderate');
   const [route, setRoute] = useState(null);
   const [routing, setRouting] = useState(false);
+  const [routeErr, setRouteErr] = useState(null); // e.g. no sea path with the chosen passages closed
+  const [avoid, setAvoid] = useState({ suez: false, panama: false, malacca: false });
+  const [directNm, setDirectNm] = useState(null); // unrestricted distance, for the detour readout
   const [pred, setPred] = useState(null);
   const [curve, setCurve] = useState([]);
   const vessel = vessels.find((v) => v.vessel_id === vesselId) || vessels[0];
@@ -91,18 +94,29 @@ export default function Voyage({ data, onScene, setError }) {
     if (!from || !to || from.unlocode === to.unlocode) return;
     let alive = true;
     setRouting(true);
-    api.seaRoute(from.unlocode, to.unlocode, speed)
-      .then((r) => {
+    const restricted = avoid.suez || avoid.panama || avoid.malacca;
+    Promise.all([
+      api.seaRoute(from.unlocode, to.unlocode, speed, avoid),
+      restricted ? api.seaRoute(from.unlocode, to.unlocode, speed).catch(() => null) : null,
+    ])
+      .then(([r, direct]) => {
         if (!alive) return;
         setRoute(r);
+        setRouteErr(null);
+        setDirectNm(direct ? direct.distance_nm : null);
         onScene({ from: r.origin, to: r.destination, path: r.geojson.geometry.coordinates });
       })
-      .catch((e) => alive && setError(e.message))
+      .catch((e) => {
+        if (!alive) return;
+        // never leave the previous lane's route and prediction on screen for an impossible one
+        setRoute(null); setDirectNm(null); setPred(null); setCurve([]); onScene(null);
+        setRouteErr(e.message.replace(/^\d+ · /, ''));
+      })
       .finally(() => alive && setRouting(false));
     return () => { alive = false; };
     // speed only changes transit time; refetch is cheap and cached server-side
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from?.unlocode, to?.unlocode]);
+  }, [from?.unlocode, to?.unlocode, avoid.suez, avoid.panama, avoid.malacca]);
 
   // keep speed inside the vessel's envelope
   useEffect(() => {
@@ -157,6 +171,19 @@ export default function Voyage({ data, onScene, setError }) {
               </>
             )}
 
+            <div className="field">
+              <span className="label">Avoid</span>
+              <div className="chips">
+                {[['suez', 'Suez'], ['panama', 'Panama'], ['malacca', 'Malacca']].map(([k, l]) => (
+                  <button key={k} type="button" className={`chip ${avoid[k] ? 'on' : ''}`} style={{ '--c': '#ff5f6d' }}
+                    aria-pressed={avoid[k]} title={k === 'suez' ? 'Closes the Suez Canal and Bab-el-Mandeb' : `Closes the ${l} ${k === 'panama' ? 'Canal' : 'Strait'}`}
+                    onClick={() => setAvoid((a) => ({ ...a, [k]: !a[k] }))}>
+                    <i />{l}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <label className="field">
               <span className="label">Vessel</span>
               <select className="select" value={vesselId} onChange={(e) => setVesselId(e.target.value)}>
@@ -190,13 +217,25 @@ export default function Voyage({ data, onScene, setError }) {
           <div className="panel">
             <div className="label">Route {routing && <span className="signal blink">· computing</span>}</div>
             <div style={{ fontSize: 17, marginTop: 12, fontWeight: 300 }}>{route ? `${route.origin.name} → ${route.destination.name}` : '—'}</div>
+            {routeErr && (
+              <div className="sub" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.45, color: 'var(--amber)' }}>
+                ⚠ {routeErr}. Turn a passage back on or pick other ports.
+              </div>
+            )}
             <div className="stat-row" style={{ marginTop: 20, gap: 20, gridTemplateColumns: '1fr 1fr' }}>
               <div className="stat sm"><span className="label">Distance</span><div className="num"><Count value={distance} />{distance && <span className="unit">NM</span>}</div></div>
               <div className="stat sm"><span className="label">At sea</span><div className="num"><Count value={days} decimals={1} />{days && <span className="unit">DAYS</span>}</div></div>
             </div>
             <div className="sub mono muted" style={{ fontSize: 11, marginTop: 14, letterSpacing: '0.08em' }}>
-              {route?.straits_passed?.length ? `VIA ${route.straits_passed.join(' · ').toUpperCase()}` : 'OPEN WATER'}
+              {!route ? '' : route.straits_passed?.length ? `VIA ${route.straits_passed.join(' · ').toUpperCase()}` : 'OPEN WATER'}
             </div>
+            {directNm != null && distance != null && (
+              <div className="sub mono" style={{ fontSize: 11, marginTop: 6, letterSpacing: '0.08em', color: distance - directNm > 1 ? 'var(--amber)' : 'var(--ink-2)' }}>
+                {distance - directNm > 1
+                  ? `DETOUR +${fmt.t(distance - directNm, 0)} NM · +${((distance - directNm) / speed / 24).toFixed(1)} DAYS VS DIRECT`
+                  : 'NO DETOUR · DIRECT ROUTE ALREADY CLEAR'}
+              </div>
+            )}
           </div>
 
           <div className="panel">

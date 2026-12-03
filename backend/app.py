@@ -192,7 +192,7 @@ def get_sea_route(
 ) -> Dict[str, Any]:
     """Computes sea route GeoJSON LineString, nautical miles, km, transit days, and straits passed."""
     from core.ports_data import get_port
-    from core.sea_router import compute_sea_route
+    from core.sea_router import RouteUnavailableError, compute_sea_route
 
     orig = get_port(from_port)
     dest = get_port(to_port)
@@ -212,6 +212,8 @@ def get_sea_route(
             avoid_panama=avoid_panama,
             avoid_malacca=avoid_malacca,
         )
+    except RouteUnavailableError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Sea route error: {str(e)}")
 

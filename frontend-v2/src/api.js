@@ -30,7 +30,13 @@ export const api = {
   optimize: (body) => req('/optimize', { method: 'POST', body }),
   benchmark: (body) => req('/benchmark', { method: 'POST', body }),
   carbonEconomics: (params) => req('/carbon-economics', { params }),
-  seaRoute: (from, to, speed = 14) => req('/api/route', { params: { from, to, speed_knots: speed } }),
+  // avoid = { suez, panama, malacca } booleans; Suez also closes Bab-el-Mandeb on the backend.
+  seaRoute: (from, to, speed = 14, avoid = {}) => req('/api/route', {
+    params: {
+      from, to, speed_knots: speed,
+      avoid_suez: !!avoid.suez, avoid_panama: !!avoid.panama, avoid_malacca: !!avoid.malacca,
+    },
+  }),
 };
 
 // One colour per optimiser engine (backend keys).

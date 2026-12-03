@@ -27,6 +27,7 @@ from core.ports_data import GLOBAL_PORTS, PORTS_BY_UNLOCODE, haversine_nm
 from core.map_renderer import build_map, extract_unlocode_from_tooltip
 from core.sea_router import (
     clear_optimization_history,
+    RouteUnavailableError,
     compute_sea_route,
     get_optimization_history,
     save_optimization_history,
@@ -40,7 +41,10 @@ def compute_route(origin_unlocode: str, dest_unlocode: str, speed_knots: float =
     dest = PORTS_BY_UNLOCODE.get(dest_unlocode)
     if not orig or not dest or origin_unlocode == dest_unlocode:
         return None
-    return compute_sea_route(orig, dest, speed_knots=speed_knots)
+    try:
+        return compute_sea_route(orig, dest, speed_knots=speed_knots)
+    except RouteUnavailableError:
+        return None
 
 
 def handle_map_click(map_data, ports_by_code, filtered_codes) -> bool:

@@ -10,7 +10,7 @@ from streamlit_folium import st_folium
 
 from core.map_renderer import build_map, extract_unlocode_from_tooltip
 from core.ports_data import GLOBAL_PORTS, PORTS_BY_UNLOCODE, haversine_nm
-from core.sea_router import compute_sea_route
+from core.sea_router import RouteUnavailableError, compute_sea_route
 
 
 @st.cache_data(show_spinner=False)
@@ -19,7 +19,10 @@ def cached_sea_route(origin_unlocode: str, dest_unlocode: str, speed_knots: floa
     dest = PORTS_BY_UNLOCODE.get(dest_unlocode)
     if not orig or not dest or origin_unlocode == dest_unlocode:
         return None
-    return compute_sea_route(orig, dest, speed_knots=speed_knots)
+    try:
+        return compute_sea_route(orig, dest, speed_knots=speed_knots)
+    except RouteUnavailableError:
+        return None
 
 
 def apply_pending_map_state(prefix: str, default_origin: str = "CNSHA", default_dest: str = "NLRTM") -> None:
