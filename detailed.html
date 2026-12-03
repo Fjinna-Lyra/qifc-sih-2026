@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07121c">
+  <meta name="description" content="Detailed technical explanation of QIFC: problem formulation, architecture, modules, algorithm comparisons, novelty and future scope.">
+  <title>QIFC — Detailed Technical Explanation</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07121c;
+      --panel: #0c1b27;
+      --panel-hi: #102331;
+      --line: rgba(179, 218, 228, .14);
+      --text: #edf5f5;
+      --muted: #9ab0b9;
+      --teal: #65ead9;
+      --lime: #c5f27b;
+      --amber: #ffbf69;
+      --blue: #8bc7ff;
+      --pink: #ff9aab;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: var(--sans);
+      scroll-behavior: smooth;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 82% 0%, rgba(35, 122, 128, .18), transparent 34rem),
+        radial-gradient(ellipse at 3% 35%, rgba(51, 91, 126, .12), transparent 29rem),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.68;
+    }
+    a { color: var(--teal); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+    a:hover { color: #b4fff2; }
+    code, .mono { font-family: var(--mono); }
+    code { color: #c5ece6; font-size: .92em; }
+    .wrap { width: min(1180px, calc(100% - 44px)); margin: 0 auto; }
+    .muted { color: var(--muted); }
+    .eyebrow, .tag, .step-no { font-family: var(--mono); letter-spacing: .08em; }
+    .eyebrow { color: var(--teal); font-size: .73rem; text-transform: uppercase; }
+    .topbar { position: sticky; z-index: 20; top: 0; backdrop-filter: blur(18px); background: rgba(7, 18, 28, .85); border-bottom: 1px solid var(--line); }
+    .topbar-inner { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--text); text-decoration: none; font-weight: 850; letter-spacing: .12em; white-space: nowrap; }
+    .brand-mark { width: 30px; height: 30px; border: 1px solid var(--teal); border-radius: 50%; display: grid; place-items: center; box-shadow: 0 0 22px rgba(101, 234, 217, .2); }
+    .brand-mark::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--teal); }
+    nav { display: flex; gap: 18px; overflow-x: auto; scrollbar-width: none; }
+    nav a { white-space: nowrap; color: var(--muted); text-decoration: none; font-size: .78rem; }
+    nav a:hover { color: var(--text); }
+    .hero { padding: clamp(68px, 10vw, 124px) 0 70px; }
+    h1 { font-size: clamp(3rem, 8vw, 6.8rem); line-height: .98; letter-spacing: -.075em; max-width: 930px; margin: 18px 0 24px; }
+    h1 em { color: var(--teal); font-style: normal; }
+    h2 { font-size: clamp(2rem, 4vw, 3.45rem); line-height: 1.08; letter-spacing: -.06em; margin: 8px 0 18px; }
+    h3 { font-size: 1.15rem; line-height: 1.3; letter-spacing: -.025em; margin: 0 0 10px; }
+    h4 { font-size: .97rem; margin: 0 0 8px; }
+    p { margin: 0 0 14px; }
+    .hero p { color: #bfd0d4; font-size: clamp(1.02rem, 1.8vw, 1.25rem); max-width: 850px; }
+    .hero-meta { margin-top: 21px; display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill { border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; color: #b8ced1; font: .67rem var(--mono); letter-spacing: .04em; }
+    .toc { margin-top: 38px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px; }
+    .toc a { text-decoration: none; padding: 13px 15px; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); background: rgba(12, 27, 39, .65); font-size: .8rem; }
+    .toc a:hover { border-color: rgba(101, 234, 217, .45); color: var(--text); }
+    .toc b { color: var(--teal); display: block; font: .67rem var(--mono); margin-bottom: 4px; }
+    section.content { border-top: 1px solid var(--line); padding: 78px 0; scroll-margin-top: 68px; }
+    .section-lead { display: grid; grid-template-columns: minmax(210px, .7fr) 1.3fr; gap: 42px; align-items: start; margin-bottom: 34px; }
+    .section-lead p { max-width: 730px; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .card { padding: 22px; background: linear-gradient(155deg, rgba(16, 35, 49, .88), rgba(9, 22, 32, .82)); border: 1px solid var(--line); border-radius: 17px; }
+    .card p, .card li { color: var(--muted); font-size: .9rem; }
+    .card p:last-child { margin-bottom: 0; }
+    .index { display: inline-grid; place-items: center; width: 34px; height: 34px; margin-bottom: 14px; border: 1px solid rgba(101, 234, 217, .35); border-radius: 10px; color: var(--teal); font: .75rem var(--mono); }
+    .callout { margin: 16px 0 0; padding: 16px 19px; border-left: 2px solid var(--amber); background: rgba(255, 191, 105, .07); color: #cbd6d6; font-size: .88rem; }
+    .callout.teal { border-color: var(--teal); background: rgba(101, 234, 217, .06); }
+    .diagram { border: 1px solid var(--line); border-radius: 18px; background: rgba(5, 13, 20, .7); padding: 20px; overflow-x: auto; }
+    .arch { min-width: 720px; display: grid; gap: 11px; }
+    .arch-box { padding: 14px 17px; border: 1px solid rgba(101, 234, 217, .28); border-radius: 12px; background: rgba(16, 35, 49, .88); }
+    .arch-box strong { display: block; color: var(--teal); font: .72rem var(--mono); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 3px; }
+    .arch-box span { color: #c3d1d3; font-size: .83rem; }
+    .arch-arrow { text-align: center; color: var(--teal); font: .8rem var(--mono); }
+    .arch-cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+    .arch-cols .arch-box { min-height: 115px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 15px; }
+    table { width: 100%; min-width: 760px; border-collapse: collapse; }
+    th, td { padding: 13px 15px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); font-size: .84rem; }
+    th { background: rgba(16, 35, 49, .9); color: #dce8e9; font-size: .69rem; text-transform: uppercase; letter-spacing: .08em; }
+    td { color: var(--muted); }
+    td:first-child { color: var(--text); font-weight: 750; }
+    tr:last-child td { border-bottom: 0; }
+    .equation { overflow-x: auto; margin: 14px 0; padding: 17px 19px; border: 1px solid var(--line); border-radius: 13px; background: #050d14; color: #c5ece6; font: .87rem/1.8 var(--mono); white-space: nowrap; }
+    .equation small { color: var(--muted); white-space: normal; font: .78rem/1.5 var(--sans); display: block; }
+    .ordered { counter-reset: item; list-style: none; padding: 0; margin: 0; }
+    .ordered li { counter-increment: item; position: relative; padding: 11px 0 11px 39px; color: var(--muted); border-bottom: 1px solid rgba(179, 218, 228, .08); }
+    .ordered li::before { content: "0" counter(item); position: absolute; left: 0; top: 12px; color: var(--teal); font: .7rem var(--mono); }
+    .ordered li:last-child { border-bottom: 0; }
+    .flow { display: grid; grid-template-columns: repeat(5, 1fr); }
+    .flow-step { border-top: 1px solid rgba(101, 234, 217, .43); padding: 18px 15px 0; }
+    .step-no { color: var(--teal); font-size: .68rem; }
+    .flow-step h3 { margin-top: 12px; font-size: 1rem; }
+    .flow-step p { color: var(--muted); font-size: .82rem; }
+    .tag { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; margin: 4px 4px 0 0; color: #b8ced1; font-size: .63rem; }
+    .algorithm { position: relative; padding-top: 20px; }
+    .algorithm .algo-label { font: .68rem var(--mono); color: var(--teal); letter-spacing: .08em; margin-bottom: 9px; }
+    .algorithm p { color: var(--muted); font-size: .86rem; }
+    .status { display: inline-block; border-radius: 999px; padding: 4px 8px; font: .65rem var(--mono); color: var(--lime); background: rgba(197, 242, 123, .08); }
+    .caveat { border: 1px solid rgba(255, 191, 105, .25); border-radius: 14px; background: rgba(255, 191, 105, .055); padding: 18px; color: #d0d5cf; }
+    .caveat strong { color: var(--amber); }
+    .refs { display: grid; gap: 12px; counter-reset: ref; }
+    .ref { counter-increment: ref; display: grid; grid-template-columns: 39px 1fr; gap: 12px; padding: 16px; background: rgba(12, 27, 39, .65); border: 1px solid var(--line); border-radius: 13px; }
+    .ref::before { content: "[S" counter(ref) "]"; color: var(--teal); font: .72rem var(--mono); padding-top: 3px; }
+    .ref p { color: var(--muted); font-size: .82rem; margin: 0; }
+    .ref strong { color: var(--text); }
+    .resource-links { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 20px; }
+    .resource-links a { border: 1px solid var(--line); border-radius: 999px; padding: 7px 11px; font-size: .76rem; text-decoration: none; }
+    footer { border-top: 1px solid var(--line); padding: 23px 0 38px; color: var(--muted); font-size: .78rem; }
+    footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 15px; }
+    @media (max-width: 850px) {
+      nav { gap: 13px; }
+      .toc { grid-template-columns: repeat(3, 1fr); }
+      .section-lead { grid-template-columns: 1fr; gap: 8px; }
+      .grid-3 { grid-template-columns: 1fr 1fr; }
+      .grid-4 { grid-template-columns: 1fr 1fr; }
+      .flow { grid-template-columns: 1fr; gap: 0; }
+      .flow-step { border-top: 0; border-left: 1px solid rgba(101, 234, 217, .43); padding: 13px 0 5px 17px; }
+    }
+    @media (max-width: 580px) {
+      .wrap { width: min(100% - 30px, 1180px); }
+      .topbar-inner { min-height: 57px; }
+      nav { max-width: 58vw; }
+      nav a { font-size: .71rem; }
+      .toc { grid-template-columns: 1fr 1fr; }
+      section.content { padding: 61px 0; }
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+      .card { padding: 19px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top"><span class="brand-mark"></span> QIFC · TECHNICAL BRIEF</a>
+      <nav aria-label="Page sections">
+        <a href="#problem">Problem</a><a href="#architecture">Architecture</a><a href="#modules">Modules</a>
+        <a href="#novelty">Novelty</a><a href="#algorithms">Algorithms</a><a href="#future">Future scope</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap" id="top">
+      <div class="eyebrow">Detailed project explanation · SIH 2026</div>
+      <h1>From voyage inputs<br>to <em>fleet decisions.</em></h1>
+      <p>
+        QIFC (Quantum-Inspired Fuel Consumption and Green Fleet Optimization) is a maritime
+        decision-support prototype. It brings together voyage fuel prediction, route planning,
+        alternative-fuel economics, multi-objective fleet search and algorithm benchmarking.
+        This brief explains what the software currently does, how its components connect, and
+        how its implemented optimizers relate to established methods.
+      </p>
+      <div class="hero-meta">
+        <span class="pill">PROJECT FACTS FROM REPOSITORY</span>
+        <span class="pill">LITERATURE LINKS CHECKED 2026-12-03</span>
+        <span class="pill">CLASSICAL SOFTWARE · NOT QUANTUM HARDWARE</span>
+      </div>
+      <div class="toc" aria-label="Contents">
+        <a href="#problem"><b>01</b>Problem statement</a>
+        <a href="#architecture"><b>02</b>System architecture</a>
+        <a href="#modules"><b>03</b>Modules in detail</a>
+        <a href="#novelty"><b>04</b>Novelty & positioning</a>
+        <a href="#algorithms"><b>05</b>Algorithm comparison</a>
+        <a href="#future"><b>06</b>Future scope</a>
+      </div>
+    </section>
+
+    <section class="content" id="problem">
+      <div class="wrap">
+        <div class="section-lead">
+          <div><div class="eyebrow">01 · Problem statement</div><h2>Shipping decisions are coupled trade-offs.</h2></div>
+          <p>
+            A voyage plan is not determined by fuel price alone. Operators need to move the
+            required cargo on a feasible route while balancing fuel burn, vessel time and cost,
+            emissions, vessel/fuel compatibility, shore-power access and performance indicators.
+            A greener fuel may carry a higher modeled price or limited infrastructure; a higher
+            speed changes both transit time and fuel demand. Evaluating each choice in isolation
+            makes the overall fleet trade-off difficult to see.
+          </p>
+        </div>
+        <div class="grid-3">
+          <article class="card"><span class="index">A</span><h3>Operational question</h3><p>For a particular route and cargo target, what vessel deployment, speeds, fuels and shore-power choices produce useful cost/emissions alternatives?</p></article>
+          <article class="card"><span class="index">B</span><h3>Decision-support question</h3><p>How can planners compare an estimate for one voyage with a search over a fleet, and inspect the assumptions and trade-offs behind each result?</p></article>
+          <article class="card"><span class="index">C</span><h3>Research question</h3><p>Under a defined representation and evaluation budget, how do QIEA, QPSO, a QIEA→QPSO hybrid and NSGA-II behave on this prototype's fleet scenario?</p></article>
+        </div>
+        <h3 style="margin:32px 0 10px">Current optimization model (conceptual)</h3>
+        <div class="equation">
+          minimize [ total voyage cost, total lifecycle GHG emissions ]<br>
+          subject to cargo capacity >= requested demand<br>
+          vessel speed min <= chosen speed <= vessel speed max<br>
+          fuel choice compatible with vessel; shore power only when equipped/enabled
+          <small>Each candidate activates zero or more vessels and selects a speed, fuel and shore-power bit for each active vessel. The two objectives are minimized together; returned alternatives form an approximate Pareto front.</small>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <h3>What is included in modeled cost?</h3>
+            <p>Fuel cost plus voyage-duration charter and maintenance costs, optional shore-electricity cost, and optimization penalty terms. An optional carbon tax adjusts the economic scenario.</p>
+          </article>
+          <article class="card">
+            <h3>How are unmet demand and CII treated?</h3>
+            <p>The fitness evaluator penalizes cargo deficit (including a shadow-emissions penalty) and adds a fixed cost penalty for each vessel marked CII-noncompliant. This is penalty-based handling, not a proof of hard-feasible optimality.</p>
+          </article>
+        </div>
+        <div class="callout">
+          <strong>Scope:</strong> The repository is a prototype with five candidate vessels and five predefined corridors. It should not be read as a production voyage-planning authority or as evidence that a specific fuel is available, certified or lawful on a real ship.
+        </div>
+      </div>
+    </section>
+
+    <section class="content" id="architecture">
+      <div class="wrap">
+        <div class="section-lead">
+          <div><div class="eyebrow">02 · System architecture</div><h2>Web clients call one API; the API calls shared Python modules.</h2></div>
+          <p>The browser handles scenario inputs, navigation and visualization. FastAPI exposes validated JSON endpoints. Domain logic, prediction, routing and optimizer implementations live in Python packages and are shared by the API and the Streamlit testing application.</p>
+        </div>
+        <div class="diagram" role="img" aria-label="Architecture diagram from user interface to API, shared Python modules, and data">
+          <div class="arch">
+            <div class="arch-box"><strong>Presentation and user interfaces</strong><span>frontend-v2 (React/Vite chapter demo) · frontend (classic React dashboard) · streamlit_app (internal/test dashboard)</span></div>
+            <div class="arch-arrow">HTTPS/HTTP · JSON requests and responses ↓</div>
+            <div class="arch-box"><strong>FastAPI service · backend/app.py</strong><span>Health and catalogs · prediction · routing · optimization · benchmarking · CII evaluation · carbon economics</span></div>
+            <div class="arch-arrow">In-process Python calls · shared evaluation and response models ↓</div>
+            <div class="arch-cols">
+              <div class="arch-box"><strong>Prediction</strong><span>CatBoost / scikit-learn fallback and prediction post-processing</span></div>
+              <div class="arch-box"><strong>Optimization</strong><span>QIEA, NSGA-II, QPSO, hybrid; shared problem decoder and Pareto helpers</span></div>
+              <div class="arch-box"><strong>Maritime domain</strong><span>Fuel, vessel, route, cost, emissions and CII assumptions</span></div>
+              <div class="arch-box"><strong>Sea routing</strong><span>Port lookup, searoute graph, passage restrictions and SQLite route cache</span></div>
+            </div>
+            <div class="arch-arrow">↑ model and reference inputs ↓</div>
+            <div class="arch-box"><strong>Data and artifacts</strong><span>datasets/ and data/ · models/ · data/ports.json · global port-index inputs · route_cache.db</span></div>
+          </div>
+        </div>
+        <div class="grid-3" style="margin-top:16px">
+          <article class="card"><h3>Request lifecycle</h3><p>The front end first loads health and catalogues, then posts a scenario. FastAPI validates values and selects the corresponding core service; the response is rendered in the relevant chapter or dashboard.</p></article>
+          <article class="card"><h3>Two distinct estimators</h3><p><strong>Voyage prediction UI:</strong> calls the trained fuel predictor. <strong>Fleet optimizer:</strong> evaluates candidate fleets using shared Admiralty-style equations and penalty logic. The optimizer does not call CatBoost per candidate in the current implementation.</p></article>
+          <article class="card"><h3>External routing services</h3><p>Sea routing uses the searoute network. The route module also documents optional Nominatim geocoding and OSRM road legs. Network-backed services may be unavailable, rate-limited or subject to their own usage terms.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="content" id="modules">
+      <div class="wrap">
+        <div class="section-lead">
+          <div><div class="eyebrow">03 · Modules</div><h2>What each part does—and what it does not.</h2></div>
+          <p>The module descriptions below follow the current repository implementation. Their boundaries matter: the app connects multiple techniques, but a model estimate, a route result and an optimization result are not interchangeable evidence.</p>
+        </div>
+
+        <article class="card" style="margin-bottom:14px">
+          <span class="index">M1</span><h3>Maritime domain model and scenario data</h3>
+          <p><code>core/maritime_models.py</code> defines fuel properties, vessel profiles, predefined routes and typed prediction/optimization requests and responses. It provides reference-CII and rating calculations. The project includes five catalogued vessels with capacity, speed range, charter/maintenance cost, fuel compatibility and shore-power flags; and five example corridors.</p>
+          <p>Fuel assumptions include lower heating value (LHV), emissions per energy, modeled bunker cost, storage temperature, maturity and availability descriptors. These are scenario inputs held in code, not a live feed of prices, supply or verified lifecycle data.</p>
+          <span class="tag">domain model</span><span class="tag">scenario configuration</span><span class="tag">Pydantic schemas</span>
+        </article>
+
+        <article class="card" style="margin-bottom:14px">
+          <span class="index">M2</span><h3>Voyage fuel-consumption prediction</h3>
+          <p><code>core/fuel_predictor.py</code> loads the bundled CatBoost regressor and metadata when available, with a HistGradientBoosting/scikit-learn fallback path. The model feature set includes DWT, speed, distance, wave height, wind, current, temperature, draft, seafloor depth, engine efficiency, vessel type, fuel type and weather condition.</p>
+          <p>The project documents a combined real/synthetic dataset: 1,440 real voyage records and 5,000 synthetic physics-generated records (6,440 combined rows as described in the README). The synthetic generator uses an Admiralty-style speed-cubed relationship with weather, draft, shallow-water, temperature, efficiency and fuel-energy adjustments. The saved model metadata reports the evaluation metrics; README reports a test R² of 0.9948 and RMSE of 11.79 t.</p>
+          <p>Prediction outputs are consumed by the voyage view and batch-prediction speed sweep. They are estimates over the training-data domain; extrapolation, data leakage, and external validity should be evaluated before using the score as evidence of real-world generalization.</p>
+          <span class="tag">CatBoost</span><span class="tag">batch inference</span><span class="tag">confidence interval</span><span class="tag">/predict · /batch-predict</span>
+        </article>
+
+        <article class="card" style="margin-bottom:14px">
+          <span class="index">M3</span><h3>Sea route and port planner</h3>
+          <p><code>core/ports_data.py</code> provides port lookup and coordinates. <code>core/sea_router.py</code> computes searoute paths, distance and transit-time information, simplifies geometry with Shapely, detects passages, supports Suez/Panama/Malacca avoidance, and caches computed routes in SQLite. The front end can select catalogue corridors or origin and destination ports.</p>
+          <p>Route avoidance is a modeled network-routing option; it does not represent live advisories, weather, traffic separation schemes, draft restrictions, port congestion or navigational clearance. Returned route geometry needs validation before operational use.</p>
+          <span class="tag">UN/LOCODE</span><span class="tag">NGA World Port Index</span><span class="tag">searoute</span><span class="tag">SQLite cache</span>
+        </article>
+
+        <article class="card" style="margin-bottom:14px">
+          <span class="index">M4</span><h3>Fuel, emissions and shore-power economics</h3>
+          <p>The <strong>Fuels</strong> view prices one voyage across HFO, LNG, methanol, ammonia and hydrogen using batch predictions and the fuel catalogue. The carbon-economics endpoint exposes voyage fuel-cost and carbon-tax comparisons. Fleet decoding also models shore power for equipped vessels, assumed port hours, auxiliary-load reduction, grid emissions and electricity price.</p>
+          <p>Fuel pathway labels and emission factors rely on catalogued assumptions. A “green” label here is not a proof of renewable production, upstream lifecycle boundary or fuel certification. Grid carbon intensity and the shore-power availability assumptions are also scenario inputs.</p>
+          <span class="tag">5 fuels</span><span class="tag">carbon-tax scenarios</span><span class="tag">cold ironing</span><span class="tag">/fuels · /carbon-economics</span>
+        </article>
+
+        <article class="card" style="margin-bottom:14px">
+          <span class="index">M5</span><h3>Fleet encoding, cost/emissions evaluator and Pareto response</h3>
+          <p>The optimizers share a decoder in <code>core/qiea_optimizer.py</code>. Each vessel receives a 9-bit slice: 1 activation bit, 4 speed bits (16 discretized levels), 3 fuel bits (mapped over compatible allowed fuels), and 1 shore-power bit. The decoder applies route distance/weather and fuel properties, computes fuel use, voyage time, fuel/charter/maintenance/shore cost, emissions and CII-related fields.</p>
+          <p>The fitness evaluator uses total cost and total emissions as two minimized objectives. It penalizes demand deficit, adds a cost penalty for each non-compliant vessel and assigns a high penalty for an empty fleet. Optimizers archive candidate solutions and use shared non-dominated sorting and response construction in <code>core/pareto.py</code>. The returned “best compromise” is the middle item after Pareto solutions are cost-sorted; it should not be mistaken for a universally preferred policy decision.</p>
+          <div class="callout teal"><strong>Model boundary:</strong> This evaluator uses the project’s explicit physics/cost assumptions. It is not a calibrated digital twin, and it does not currently feed every fleet candidate through the trained CatBoost predictor.</div>
+        </article>
+
+        <article class="card" style="margin-bottom:14px">
+          <span class="index">M6</span><h3>Four optimizer engines</h3>
+          <p><strong>QIEA:</strong> stores each binary decision as an angle θ, samples bit 1 with probability sin²(θ), evaluates the collapsed candidates, finds a Pareto set and rotates probabilities toward a selected normalized cost/emissions representative. It is a classical NumPy simulation of quantum-inspired representation and update rules—there is no quantum processor or physical entanglement.</p>
+          <p><strong>QPSO:</strong> maintains continuous random-key positions in [0,1], thresholds them into the shared binary chromosome and applies the quantum-behaved particle update using pbest, gbest, mbest and a shrinking α. In this implementation, pbest/gbest use the scalar score <code>cost + 300 × emissions</code>, while a Pareto archive is maintained separately.</p>
+          <p><strong>Hybrid:</strong> runs a QIEA exploration phase and seeds QPSO refinement with QIEA elites. <strong>NSGA-II:</strong> uses binary tournament selection, two-point crossover, bit-flip mutation, non-dominated rank/crowding distance and elitist survival.</p>
+          <span class="tag">NumPy</span><span class="tag">discrete fleet decisions</span><span class="tag">shared decoder</span>
+        </article>
+
+        <article class="card">
+          <span class="index">M7</span><h3>Benchmark, CII and user-facing flows</h3>
+          <p><code>core/benchmark.py</code> runs the four optimizers on a configured route/cargo case, supports multiple seeds, and returns runtime and front summaries. The response includes cost/emission summaries, number of Pareto solutions, convergence histories and spacing information; the benchmark UI compares runs and charts results.</p>
+          <p>The CII endpoint computes an indicative attained/required ratio and an A–E grade using the project's reference formulas. The frontend demo's Mission, Voyage, Fleet, Fuels and Proof chapters connect the APIs into a walkthrough; the separate classic React and Streamlit dashboards expose additional views.</p>
+          <span class="tag">/benchmark</span><span class="tag">/cii-evaluate</span><span class="tag">/health</span><span class="tag">5-chapter demo</span>
+        </article>
+      </div>
+    </section>
+
+    <section class="content" id="novelty">
+      <div class="wrap">
+        <div class="section-lead">
+          <div><div class="eyebrow">04 · Novelty and positioning</div><h2>Integration is the defensible contribution.</h2></div>
+          <p>QIEA, QPSO, NSGA-II and Pareto optimization are established methods in the literature. QIFC should therefore not claim that it invented these algorithms or is the first maritime optimizer. Its project-level novelty is the combination and presentation of these capabilities in one scenario-driven prototype.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Project contribution</th><th>What is brought together</th><th>Why that is useful</th><th>Careful novelty wording</th></tr></thead>
+            <tbody>
+              <tr><td>Connected decision workflow</td><td>Port/route selection → voyage prediction → fuel scenarios → fleet optimization → algorithm comparison.</td><td>Demonstrates a path from an individual voyage estimate to fleet-level alternatives in one user journey.</td><td>“An integrated prototype workflow,” not “the first system of its kind.”</td></tr>
+              <tr><td>Maritime-specific representation</td><td>Activation, discrete speed, compatible fuel and shore-power decision bits for candidate vessels.</td><td>Connects generic binary search to visible vessel/fuel/route assumptions in a bounded example.</td><td>“A domain-specific encoding used in this implementation.”</td></tr>
+              <tr><td>Multiple engines on a common evaluator</td><td>QIEA, QPSO, hybrid and NSGA-II share a fleet decoder and cost/emissions objectives.</td><td>Makes it easier to inspect differences under a common problem definition and expose Pareto alternatives.</td><td>“Comparative experimentation in this prototype”; fairness still depends on matched evaluations and adequate repeated tests.</td></tr>
+              <tr><td>ML + operations research in the same product</td><td>CatBoost voyage-level prediction is presented alongside rule/physics-based fleet search.</td><td>Provides prediction and plan exploration in a coherent maritime UI.</td><td>Do not imply the CatBoost predictor directly drives fleet fitness; it does not in the present implementation.</td></tr>
+              <tr><td>Interpretability and demonstration</td><td>Cost/emissions front, plan details, CII indicators, route map, fuel assumptions and API docs.</td><td>Helps students and planners inspect why choices trade off rather than seeing only one score.</td><td>“Interactive decision support”; not a certified compliance engine or autonomous dispatcher.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="grid-2" style="margin-top:16px">
+          <article class="card">
+            <h3>What the comparison with existing work supports</h3>
+            <p>Foundational literature establishes QIEA as a family of classical quantum-inspired representations, QPSO as a swarm method with quantum-behavior position updates, NSGA-II as an elitist multi-objective genetic algorithm, and MOPSO/MOEA/D as other multi-objective families [S1–S5]. QIFC adapts and combines ideas from such established methods for its own fleet encoding and application workflow.</p>
+          </article>
+          <article class="card">
+            <h3>What has not been demonstrated</h3>
+            <p>The repository is not a literature-review result establishing priority over all maritime systems. It does not show a statistically conclusive performance advantage, broad real-fleet generalization, validated lifecycle accounting or operational deployment. Those would need additional evidence and testing.</p>
+          </article>
+        </div>
+        <div class="callout">
+          <strong>Recommended pitch wording:</strong> “QIFC integrates voyage prediction, maritime scenario modeling and a comparative multi-objective fleet-optimization workflow, with quantum-inspired and classical search baselines.” Avoid “quantum-computing powered,” “first-ever,” or “proven to outperform” unless separately substantiated.
+        </div>
+      </div>
+    </section>
+
+    <section class="content" id="algorithms">
+      <div class="wrap">
+        <div class="section-lead">
+          <div><div class="eyebrow">05 · Algorithm comparison</div><h2>Different search logic; same scenario does not make them identical.</h2></div>
+          <p>QIFC exposes four implementations. The table contrasts them with each other and with established multi-objective alternatives. It is an algorithmic overview, not a performance ranking: outcomes depend on representation, constraints, tuning, objective scaling, evaluation budget and random seed.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Method</th><th>Core search idea</th><th>How it relates to QIFC</th><th>Strength / trade-off to consider</th><th>In current repository?</th></tr></thead>
+            <tbody>
+              <tr><td>QIEA</td><td>Probabilistic Q-bit / angle representation; sample classical candidates; update probabilities with rotation.</td><td>Primary quantum-inspired evolutionary engine; decoded decisions are binary.</td><td>Compact probabilistic representation can explore combinations, but update schedule, leader choice and bit encoding affect diversity and convergence.</td><td><span class="status">YES</span></td></tr>
+              <tr><td>QPSO / “QIPSO”</td><td>Quantum-behaved particle positions sampled around attractors using a delta-potential-well update.</td><td>Implemented as a distinct QPSO engine; project API key is <code>QPSO</code>. Some papers use “quantum-inspired PSO” or QIPSO for variants, so terminology is not always standardized.</td><td>Continuous position dynamics can be simple to implement; discrete decoding and scalar pbest/gbest selection can shape or bias a multi-objective front.</td><td><span class="status">YES · QPSO NAME</span></td></tr>
+              <tr><td>Hybrid QIEA→QPSO</td><td>Use QIEA samples/elites for exploration, then seed QPSO refinement.</td><td>Implemented in <code>core/hybrid_optimizer.py</code>.</td><td>Can combine complementary search phases; added parameters and phase split need ablation and equal-evaluation comparisons.</td><td><span class="status">YES · HYBRID</span></td></tr>
+              <tr><td>NSGA-II</td><td>Non-dominated sorting, crowding distance, selection, crossover/mutation and elitist survival.</td><td>Project's classical evolutionary baseline.</td><td>Well-established and direct for Pareto search; results remain sensitive to encoding and operators.</td><td><span class="status">YES</span></td></tr>
+              <tr><td>MOPSO</td><td>Multi-objective PSO maintains an archive of non-dominated solutions and uses a leader-selection/diversity policy.</td><td>Useful next comparator to separate “ordinary multi-objective PSO” from QPSO's quantum-behaved update.</td><td>Swarm/archive interaction can be effective; archive density and leader strategy require careful design.</td><td>NO</td></tr>
+              <tr><td>MOEA/D</td><td>Decomposes a multi-objective problem into scalar subproblems (often using neighboring weight vectors) and evolves them cooperatively.</td><td>Useful comparator for the cost-vs-emissions front; differs from QIFC's population-wide non-dominated sorting emphasis.</td><td>Can distribute search across preference directions; performance depends on decomposition, weights and objective scaling.</td><td>NO</td></tr>
+              <tr><td>SPEA2</td><td>Strength-based Pareto fitness with density estimation and an external archive.</td><td>Another established archive-based baseline for checking front coverage and spread.</td><td>Archive management and fitness assignment are explicit; needs consistent configuration and evaluation budget.</td><td>NO</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 style="margin:31px 0 12px">Comparison factors that matter for QIFC</h3>
+        <div class="grid-3">
+          <article class="card"><h3>Representation</h3><p>All methods need to solve the same mixed decision problem. Current QIFC methods share the 9-bit-per-vessel decoder; other methods should use that same mapping or a documented equivalent.</p></article>
+          <article class="card"><h3>Budget and randomness</h3><p>Match the number of objective evaluations—not just generation count—and run multiple common seeds. Report mean, spread and failure/feasibility rates as well as best cases.</p></article>
+          <article class="card"><h3>Quality indicators</h3><p>Use a fixed, justified reference point for hypervolume; add IGD+ or another reference-front distance where a reference is defensible; report spacing, feasible coverage, runtime and uncertainty.</p></article>
+        </div>
+        <div class="caveat" style="margin-top:16px">
+          <strong>Current benchmark caveat:</strong> The benchmark is a useful prototype comparison, but do not infer algorithm superiority from a single run. QPSO's pbest/gbest scalar score weights emissions by a fixed factor of 300, while QIEA's representative leader is selected from normalized objectives. Hypervolume definitions and objective scaling must also be checked before interpreting cross-engine curves as directly comparable.
+        </div>
+        <h3 style="margin:31px 0 12px">At-a-glance conceptual comparison</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Criterion</th><th>QIEA</th><th>QPSO / QIPSO variant</th><th>NSGA-II</th><th>MOEA/D</th></tr></thead>
+            <tbody>
+              <tr><td>Population representation</td><td>Bit probability angles</td><td>Continuous random keys decoded to bits</td><td>Classical binary chromosomes</td><td>Depends on chosen encoding</td></tr>
+              <tr><td>Main guidance</td><td>Rotation toward selected leader</td><td>pbest/gbest attractor and mbest distance</td><td>Rank and crowding distance</td><td>Neighboring scalar subproblems</td></tr>
+              <tr><td>Multi-objective handling</td><td>Non-dominated archive/front plus representative guidance</td><td>Archive plus scalar pbest/gbest score in this code</td><td>Native Pareto ranking and elitist selection</td><td>Decomposition into scalar objectives</td></tr>
+              <tr><td>Project implementation status</td><td>Implemented</td><td>QPSO implemented; other QIPSO variants are not interchangeable by name</td><td>Implemented</td><td>Not implemented</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="content" id="future">
+      <div class="wrap">
+        <div class="section-lead">
+          <div><div class="eyebrow">06 · Future scope</div><h2>Move from a compelling prototype to defensible decisions.</h2></div>
+          <p>The next steps should improve data validity, operational constraints, reproducibility and evidence before adding more UI or claiming an algorithmic advantage.</p>
+        </div>
+        <div class="grid-3">
+          <article class="card"><span class="index">01</span><h3>Validate the prediction model</h3><p>Use vessel- and time-separated test splits; test against independent operational voyage data; publish error by vessel type, fuel and weather; document training provenance, uncertainty calibration and out-of-domain behavior.</p></article>
+          <article class="card"><span class="index">02</span><h3>Improve live scenario data</h3><p>Integrate regularly refreshed bunker prices, grid carbon intensity, weather/ocean forecasts, AIS-derived operating profiles, verified fuel lifecycle factors and port bunkering/shore-power availability—each with timestamps and sources.</p></article>
+          <article class="card"><span class="index">03</span><h3>Strengthen the physical model</h3><p>Calibrate propulsion/auxiliary-load models with vessel telemetry; model engine and retrofit compatibility; treat speed, weather, currents, draft, port time and fuel quality with validated ranges.</p></article>
+          <article class="card"><span class="index">04</span><h3>Expand real-world constraints</h3><p>Add vessel schedules, time windows, cargo types, loading/unloading, fuel tank capacity, bunkering stops, port emissions rules, route safety, canal constraints, weather risk, charter availability and shore-grid limits.</p></article>
+          <article class="card"><span class="index">05</span><h3>Run a rigorous optimizer study</h3><p>Add MOPSO, MOEA/D and SPEA2; standardize objective evaluation; compare equal evaluation counts over many seeds and benchmark instances; report confidence intervals, effect sizes, feasibility, hypervolume, IGD+ and runtime.</p></article>
+          <article class="card"><span class="index">06</span><h3>Improve multi-objective guidance</h3><p>Replace fixed QPSO scalar weighting with archive-guided leaders or adaptive/reference-vector selection; study normalization, constraint domination, adaptive penalties and the QIEA/QPSO hybrid phase split with ablations.</p></article>
+          <article class="card"><span class="index">07</span><h3>Model uncertainty and robustness</h3><p>Use scenario or robust optimization for price, weather, fuel supply and model uncertainty. Show ranges and sensitivity, not only point estimates, and evaluate whether selected plans remain feasible under perturbations.</p></article>
+          <article class="card"><span class="index">08</span><h3>Formalize carbon and compliance</h3><p>Align calculations with current applicable IMO and local rules; make lifecycle boundaries explicit; separate GHG accounting scopes; validate CII calculations and rating thresholds with authoritative implementation guidance.</p></article>
+          <article class="card"><span class="index">09</span><h3>Operationalize safely</h3><p>Add authentication, observability, API versioning, data lineage, reproducible model artifacts, deployment automation, load tests and human approval. Keep the system advisory rather than autonomous without safety assurance.</p></article>
+        </div>
+        <div class="callout teal"><strong>Suggested near-term research milestone:</strong> Freeze a transparent benchmark instance and objective evaluator, run all four included methods under matched function-evaluation budgets and common seeds, add MOPSO and MOEA/D, and publish per-seed result distributions plus configuration. This turns the “Proof” chapter from an illustrative comparison into reproducible evidence.</div>
+      </div>
+    </section>
+
+    <section class="content" id="sources">
+      <div class="wrap">
+        <div class="section-lead">
+          <div><div class="eyebrow">Sources and traceability</div><h2>Project facts vs. published methods.</h2></div>
+          <p>Project-specific statements were checked against this repository's README and implementation. External references below establish the method families and IMO policy context; they do not prove QIFC's performance or priority.</p>
+        </div>
+        <div class="refs">
+          <article class="ref"><p><strong>Han, K.-H. &amp; Kim, J.-H. (2002).</strong> “Quantum-inspired evolutionary algorithm for a class of combinatorial optimization.” <em>IEEE Transactions on Evolutionary Computation</em>, 6(6), 580–593. <a href="https://doi.org/10.1109/TEVC.2002.804320" target="_blank" rel="noopener noreferrer">DOI: 10.1109/TEVC.2002.804320</a>. Foundational QIEA reference; QIFC is a classical implementation of quantum-inspired ideas.</p></article>
+          <article class="ref"><p><strong>Sun, J., Feng, B. &amp; Xu, W. (2004).</strong> “Particle swarm optimization with particles having quantum behavior.” <em>Proceedings of the 2004 Congress on Evolutionary Computation</em>, 325–331. <a href="https://doi.org/10.1109/CEC.2004.1330875" target="_blank" rel="noopener noreferrer">DOI: 10.1109/CEC.2004.1330875</a>. Foundational QPSO reference. QIPSO is used inconsistently for variants; QIFC's engine is named QPSO.</p></article>
+          <article class="ref"><p><strong>Deb, K., Pratap, A., Agarwal, S. &amp; Meyarivan, T. (2002).</strong> “A fast and elitist multiobjective genetic algorithm: NSGA-II.” <em>IEEE Transactions on Evolutionary Computation</em>, 6(2), 182–197. <a href="https://doi.org/10.1109/4235.996017" target="_blank" rel="noopener noreferrer">DOI: 10.1109/4235.996017</a>. Established classical multi-objective baseline referenced by this project.</p></article>
+          <article class="ref"><p><strong>Coello Coello, C. A. C., Pulido, G. T. &amp; Lechuga, M. S. (2004).</strong> “Handling multiple objectives with particle swarm optimization.” <em>IEEE Transactions on Evolutionary Computation</em>, 8(3), 256–279. <a href="https://doi.org/10.1109/TEVC.2004.826067" target="_blank" rel="noopener noreferrer">DOI: 10.1109/TEVC.2004.826067</a>. A multi-objective PSO alternative worth adding as a comparator.</p></article>
+          <article class="ref"><p><strong>Zhang, Q. &amp; Li, H. (2007).</strong> “MOEA/D: A Multiobjective Evolutionary Algorithm Based on Decomposition.” <em>IEEE Transactions on Evolutionary Computation</em>, 11(6), 712–731. <a href="https://doi.org/10.1109/TEVC.2007.892759" target="_blank" rel="noopener noreferrer">DOI: 10.1109/TEVC.2007.892759</a>. Decomposition-based method, not currently implemented in QIFC.</p></article>
+          <article class="ref"><p><strong>International Maritime Organization (IMO).</strong> “2023 IMO Strategy on Reduction of GHG Emissions from Ships.” IMO states that the revised strategy was adopted in July 2023 and frames the sector's greenhouse-gas ambitions and measures. <a href="https://www.imo.org/en/ourwork/environment/pages/imo-strategy-on-reduction-of-ghg-emissions-from-ships.aspx" target="_blank" rel="noopener noreferrer">IMO strategy overview</a>. The page's policy goals contextualize the use case; QIFC itself does not certify compliance.</p></article>
+        </div>
+        <div class="resource-links">
+          <a href="project-pitch.html">Open the project pitch page ↗</a>
+          <a href="README.md">Repository README ↗</a>
+          <a href="backend/app.py">Backend API source ↗</a>
+          <a href="core/qiea_optimizer.py">QIEA implementation ↗</a>
+          <a href="core/qpso_optimizer.py">QPSO implementation ↗</a>
+          <a href="core/nsga2_optimizer.py">NSGA-II implementation ↗</a>
+          <a href="core/benchmark.py">Benchmark implementation ↗</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>QIFC · Detailed technical explanation</span>
+      <span>Project facts are implementation-specific · External literature cited for method context</span>
+    </div>
+  </footer>
+</body>
+</html>
