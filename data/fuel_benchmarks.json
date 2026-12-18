@@ -1,0 +1,62 @@
+{
+  "sources": {
+    "wtw_emissions": "FuelEU Maritime Regulation (EU) 2023/1805 Annex II & IMO MEPC 80 LCA Guidelines",
+    "conventional_prices": "Ship & Bunker Primary Bunkering Ports Summary (Dec 17 snapshot)",
+    "alternative_fuel_prices": "IRENA / IEA / Methanol Institute maritime decarbonization price bands"
+  },
+  "bunker_hub_prices_usd_per_mt": {
+    "snapshot_date": "2026-12-17",
+    "global_20_ports": {"VLSFO": 784.0, "HSFO": 623.5, "MGO": 1214.5},
+    "singapore": {"VLSFO": 776.0, "HSFO": 563.0, "MGO": 960.5},
+    "rotterdam": {"VLSFO": 625.5, "HSFO": 536.5, "MGO": 947.5},
+    "fujairah": {"VLSFO": 784.5, "HSFO": 544.0, "MGO": 1316.0},
+    "houston": {"VLSFO": 690.0, "HSFO": 485.0, "MGO": 990.5}
+  },
+  "fuels": {
+    "HFO": {
+      "name": "Heavy Fuel Oil (HFO)",
+      "lhv_mj_per_kg": 40.5,
+      "wtt_g_co2e_per_mj": 13.5,
+      "ttw_g_co2e_per_mj": 78.2,
+      "wtw_kg_co2e_per_mj": 0.0917,
+      "ttw_t_co2_per_ton": 3.114,
+      "price_usd_per_ton": {"low": 536.5, "base": 623.5, "high": 784.5}
+    },
+    "LNG": {
+      "name": "Liquefied Natural Gas (LNG)",
+      "lhv_mj_per_kg": 49.1,
+      "wtt_g_co2e_per_mj": 18.5,
+      "ttw_g_co2e_per_mj": 56.2,
+      "wtw_kg_co2e_per_mj": 0.0747,
+      "ttw_t_co2_per_ton": 2.750,
+      "price_usd_per_ton": {"low": 650.0, "base": 780.0, "high": 950.0}
+    },
+    "Methanol": {
+      "name": "Green E-Methanol",
+      "lhv_mj_per_kg": 19.9,
+      "wtt_g_co2e_per_mj": 11.2,
+      "ttw_g_co2e_per_mj": 0.0,
+      "wtw_kg_co2e_per_mj": 0.0112,
+      "ttw_t_co2_per_ton": 1.375,
+      "price_usd_per_ton": {"low": 800.0, "base": 950.0, "high": 1450.0}
+    },
+    "Ammonia": {
+      "name": "Green Ammonia (NH3)",
+      "lhv_mj_per_kg": 18.6,
+      "wtt_g_co2e_per_mj": 5.0,
+      "ttw_g_co2e_per_mj": 0.0,
+      "wtw_kg_co2e_per_mj": 0.0050,
+      "ttw_t_co2_per_ton": 0.0,
+      "price_usd_per_ton": {"low": 900.0, "base": 1100.0, "high": 1500.0}
+    },
+    "Hydrogen": {
+      "name": "Green Liquid Hydrogen (LH2)",
+      "lhv_mj_per_kg": 120.0,
+      "wtt_g_co2e_per_mj": 3.0,
+      "ttw_g_co2e_per_mj": 0.0,
+      "wtw_kg_co2e_per_mj": 0.0030,
+      "ttw_t_co2_per_ton": 0.0,
+      "price_usd_per_ton": {"low": 2200.0, "base": 2800.0, "high": 4500.0}
+    }
+  }
+}

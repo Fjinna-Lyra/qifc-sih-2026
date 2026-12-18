@@ -228,7 +228,7 @@
         </div>
         <div class="diagram" role="img" aria-label="Architecture diagram from user interface to API, shared Python modules, and data">
           <div class="arch">
-            <div class="arch-box"><strong>Presentation and user interfaces</strong><span>frontend-v2 (React/Vite chapter demo) · frontend (classic React dashboard) · streamlit_app (internal/test dashboard)</span></div>
+            <div class="arch-box"><strong>Presentation and user interfaces</strong><span>frontend-v2 (React/Vite chapter demo) · streamlit_app (internal/test dashboard)</span></div>
             <div class="arch-arrow">HTTPS/HTTP · JSON requests and responses ↓</div>
             <div class="arch-box"><strong>FastAPI service · backend/app.py</strong><span>Health and catalogs · prediction · routing · optimization · benchmarking · CII evaluation · carbon economics</span></div>
             <div class="arch-arrow">In-process Python calls · shared evaluation and response models ↓</div>
@@ -304,7 +304,7 @@
         <article class="card">
           <span class="index">M7</span><h3>Benchmark, CII and user-facing flows</h3>
           <p><code>core/benchmark.py</code> runs the four optimizers on a configured route/cargo case, supports multiple seeds, and returns runtime and front summaries. The response includes cost/emission summaries, number of Pareto solutions, convergence histories and spacing information; the benchmark UI compares runs and charts results.</p>
-          <p>The CII endpoint computes an indicative attained/required ratio and an A–E grade using the project's reference formulas. The frontend demo's Mission, Voyage, Fleet, Fuels and Proof chapters connect the APIs into a walkthrough; the separate classic React and Streamlit dashboards expose additional views.</p>
+          <p>The CII endpoint computes an indicative attained/required ratio and an A–E grade using the project's reference formulas. The frontend demo's Mission, Voyage, Fleet, Fuels and Proof chapters connect the APIs into a walkthrough; the separate Streamlit dashboard exposes additional views.</p>
           <span class="tag">/benchmark</span><span class="tag">/cii-evaluate</span><span class="tag">/health</span><span class="tag">5-chapter demo</span>
         </article>
       </div>

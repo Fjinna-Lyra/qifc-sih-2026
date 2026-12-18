@@ -1,0 +1,58 @@
+{
+  "source": "IMO MEPC.337(76) (G2 Reference Lines), MEPC.338(76) (G3 Reduction Factors), MEPC.339(76) (G4 Rating Guidelines)",
+  "formula": "CII_ref = a * (DWT ^ -c); Required_CII = CII_ref * (1 - Z_pct / 100)",
+  "z_reduction_factors_pct": {
+    "2019": 0.0,
+    "2023": 5.0,
+    "2024": 7.0,
+    "2025": 9.0,
+    "2026": 11.0,
+    "2027": 13.0,
+    "2028": 15.0,
+    "2029": 17.0,
+    "2030": 19.0
+  },
+  "default_year": 2025,
+  "vessel_classes": {
+    "Container": {
+      "a": 1984.0,
+      "c": 0.489,
+      "dd_vectors": {
+        "d1": 0.83,
+        "d2": 0.94,
+        "d3": 1.07,
+        "d4": 1.19
+      }
+    },
+    "Bulk": {
+      "a": 4745.0,
+      "c": 0.622,
+      "dd_vectors": {
+        "d1": 0.86,
+        "d2": 0.94,
+        "d3": 1.06,
+        "d4": 1.18
+      }
+    },
+    "Tanker": {
+      "a": 5247.0,
+      "c": 0.610,
+      "dd_vectors": {
+        "d1": 0.82,
+        "d2": 0.93,
+        "d3": 1.08,
+        "d4": 1.28
+      }
+    },
+    "GeneralCargo": {
+      "a": 3000.0,
+      "c": 0.550,
+      "dd_vectors": {
+        "d1": 0.83,
+        "d2": 0.94,
+        "d3": 1.06,
+        "d4": 1.19
+      }
+    }
+  }
+}

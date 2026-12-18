@@ -34,6 +34,114 @@ def split_antimeridian(coords: Optional[List[List[float]]]) -> List[List[Tuple[f
     return [seg for seg in segments if len(seg) >= 2]
 
 
+def build_base_map() -> folium.Map:
+    """Builds a constant base Folium map so st_folium never remounts its iframe."""
+    return folium.Map(
+        location=[20.0, 15.0],
+        zoom_start=2,
+        tiles="OpenStreetMap",
+        prefer_canvas=True,
+        min_zoom=2,
+        max_bounds=True,
+        control_scale=False,
+    )
+
+
+def compute_route_view(
+    sea_route_coords: Optional[List[List[float]]],
+) -> Tuple[Optional[Tuple[float, float]], Optional[int]]:
+    """Computes an approximate (center, zoom) tuple for a route without mutating the base map."""
+    segments = split_antimeridian(sea_route_coords)
+    all_pts = [pt for seg in segments for pt in seg]
+    if len(all_pts) < 2:
+        return None, None
+    lats = [pt[0] for pt in all_pts]
+    lngs = [pt[1] for pt in all_pts]
+    center = ((min(lats) + max(lats)) / 2.0, (min(lngs) + max(lngs)) / 2.0)
+    span = max(max(lats) - min(lats), max(lngs) - min(lngs))
+    if span > 120:
+        zoom = 2
+    elif span > 60:
+        zoom = 3
+    elif span > 25:
+        zoom = 4
+    elif span > 10:
+        zoom = 5
+    else:
+        zoom = 6
+    return center, zoom
+
+
+def _add_port_and_route_layers(
+    target: Any,
+    ports: List[Dict[str, Any]],
+    origin_unlocode: Optional[str] = None,
+    dest_unlocode: Optional[str] = None,
+    sea_route_coords: Optional[List[List[float]]] = None,
+) -> List[Tuple[float, float]]:
+    """Adds ordered port CircleMarkers (Small -> Medium -> Large -> Selected) and route polylines."""
+    selected_codes = {c for c in (origin_unlocode, dest_unlocode) if c}
+    small_ports = []
+    medium_ports = []
+    main_ports = []
+    selected_ports = []
+    for p in ports:
+        code = p.get("unlocode") or p["id"].replace("-", "")
+        if code in selected_codes:
+            selected_ports.append(p)
+        elif p.get("isMainPort"):
+            main_ports.append(p)
+        elif p.get("tier") == "Medium":
+            medium_ports.append(p)
+        else:
+            small_ports.append(p)
+
+    for p in small_ports + medium_ports + main_ports + selected_ports:
+        code = p.get("unlocode") or p["id"].replace("-", "")
+        if code == origin_unlocode:
+            radius, fill_color, weight, opacity = 10, "#10b981", 3, 1.0
+        elif code == dest_unlocode:
+            radius, fill_color, weight, opacity = 10, "#2563eb", 3, 1.0
+        elif p.get("isMainPort"):
+            radius, fill_color, weight, opacity = 7, "#f4b160", 2, 0.95
+        elif p.get("tier") == "Medium":
+            radius, fill_color, weight, opacity = 6, "#6f68c3", 2, 0.9
+        else:
+            radius, fill_color, weight, opacity = 3.5, "#34c6eb", 1, 0.85
+
+        folium.CircleMarker(
+            location=[p["lat"], p["lng"]],
+            radius=radius,
+            color="#ffffff",
+            weight=weight,
+            fill=True,
+            fill_color=fill_color,
+            fill_opacity=opacity,
+            tooltip=f"{p['name']} [{code}] · {p['country']}",
+        ).add_to(target)
+
+    all_pts: List[Tuple[float, float]] = []
+    if sea_route_coords and len(sea_route_coords) >= 2:
+        segments = split_antimeridian(sea_route_coords)
+        for seg in segments:
+            all_pts.extend(seg)
+            folium.PolyLine(seg, color="#ffffff", weight=6, opacity=0.9).add_to(target)
+            folium.PolyLine(seg, color="#2563eb", weight=3.5, opacity=0.95).add_to(target)
+    return all_pts
+
+
+def build_map_layers(
+    ports: List[Dict[str, Any]],
+    origin_unlocode: Optional[str] = None,
+    dest_unlocode: Optional[str] = None,
+    sea_route_coords: Optional[List[List[float]]] = None,
+) -> folium.FeatureGroup:
+    """Builds a FeatureGroup containing port markers and optional sea route for st_folium."""
+    fg = folium.FeatureGroup(name="Ports and Route")
+    _add_port_and_route_layers(fg, ports, origin_unlocode, dest_unlocode, sea_route_coords)
+    return fg
+
+
 def build_map(
     ports: List[Dict[str, Any]],
     origin_unlocode: Optional[str] = None,
@@ -54,46 +162,10 @@ def build_map(
         control_scale=False,
     )
 
-    # Draw regular ports first, then main ports, then selected origin/dest on top
-    selected_codes = {c for c in (origin_unlocode, dest_unlocode) if c}
-    ordered_ports = (
-        [p for p in ports if not p.get("isMainPort") and p.get("unlocode") not in selected_codes]
-        + [p for p in ports if p.get("isMainPort") and p.get("unlocode") not in selected_codes]
-        + [p for p in ports if p.get("unlocode") in selected_codes]
-    )
-
-    for p in ordered_ports:
-        code = p.get("unlocode") or p["id"].replace("-", "")
-        if code == origin_unlocode:
-            radius, fill_color, weight, opacity = 10, "#10b981", 3, 1.0
-        elif code == dest_unlocode:
-            radius, fill_color, weight, opacity = 10, "#2563eb", 3, 1.0
-        elif p.get("isMainPort"):
-            radius, fill_color, weight, opacity = 7, "#f4b160", 2, 0.95
-        else:
-            radius, fill_color, weight, opacity = 6, "#6f68c3", 2, 0.9
-
-        folium.CircleMarker(
-            location=[p["lat"], p["lng"]],
-            radius=radius,
-            color="#ffffff",
-            weight=weight,
-            fill=True,
-            fill_color=fill_color,
-            fill_opacity=opacity,
-            tooltip=f"{p['name']} [{code}] · {p['country']}",
-        ).add_to(m)
-
-    if sea_route_coords and len(sea_route_coords) >= 2:
-        segments = split_antimeridian(sea_route_coords)
-        all_pts: List[Tuple[float, float]] = []
-        for seg in segments:
-            all_pts.extend(seg)
-            folium.PolyLine(seg, color="#ffffff", weight=6, opacity=0.9).add_to(m)
-            folium.PolyLine(seg, color="#2563eb", weight=3.5, opacity=0.95).add_to(m)
-        if fit_route_bounds and len(all_pts) >= 2:
-            lats = [pt[0] for pt in all_pts]
-            lngs = [pt[1] for pt in all_pts]
-            m.fit_bounds([[min(lats), min(lngs)], [max(lats), max(lngs)]], padding=(30, 30))
+    all_pts = _add_port_and_route_layers(m, ports, origin_unlocode, dest_unlocode, sea_route_coords)
+    if fit_route_bounds and len(all_pts) >= 2:
+        lats = [pt[0] for pt in all_pts]
+        lngs = [pt[1] for pt in all_pts]
+        m.fit_bounds([[min(lats), min(lngs)], [max(lats), max(lngs)]], padding=(30, 30))
 
     return m

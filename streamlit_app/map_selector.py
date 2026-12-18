@@ -8,7 +8,12 @@ from typing import Any, Dict, Optional, Tuple
 import streamlit as st
 from streamlit_folium import st_folium
 
-from core.map_renderer import build_map, extract_unlocode_from_tooltip
+from core.map_renderer import (
+    build_base_map,
+    build_map_layers,
+    compute_route_view,
+    extract_unlocode_from_tooltip,
+)
 from core.ports_data import GLOBAL_PORTS, PORTS_BY_UNLOCODE, haversine_nm
 from core.sea_router import RouteUnavailableError, compute_sea_route
 
@@ -32,10 +37,6 @@ def apply_pending_map_state(prefix: str, default_origin: str = "CNSHA", default_
         st.session_state[o_key] = default_origin
     if d_key not in st.session_state:
         st.session_state[d_key] = default_dest
-    if f"{prefix}_center" not in st.session_state:
-        st.session_state[f"{prefix}_center"] = [20.0, 15.0]
-    if f"{prefix}_zoom" not in st.session_state:
-        st.session_state[f"{prefix}_zoom"] = 2
 
     if f"{prefix}_pending_filter" in st.session_state:
         st.session_state[f_key] = st.session_state.pop(f"{prefix}_pending_filter")
@@ -112,31 +113,29 @@ def render_port_map_picker(prefix: str, speed_knots: float = 14.0) -> Tuple[Opti
     st.caption("Tap a port to set origin, tap another to set destination.")
 
     fit_once = bool(st.session_state.pop(f"{prefix}_fit_once", False))
-    fmap = build_map(
+    route_coords = sea_res["geojson"]["geometry"]["coordinates"] if sea_res else None
+    target_center, target_zoom = compute_route_view(route_coords) if fit_once else (None, None)
+
+    base_map = build_base_map()
+    layers_fg = build_map_layers(
         ports=filtered_ports,
         origin_unlocode=origin_code,
         dest_unlocode=dest_code,
-        sea_route_coords=sea_res["geojson"]["geometry"]["coordinates"] if sea_res else None,
-        center=st.session_state.get(f"{prefix}_center", [20.0, 15.0]),
-        zoom=st.session_state.get(f"{prefix}_zoom", 2),
-        fit_route_bounds=fit_once,
+        sea_route_coords=route_coords,
     )
 
     map_data = st_folium(
-        fmap,
+        base_map,
         width=None,
         height=480,
         key=f"{prefix}_folium_map",
-        returned_objects=["last_object_clicked_tooltip", "last_object_clicked", "center", "zoom"],
+        center=target_center,
+        zoom=target_zoom,
+        feature_group_to_add=layers_fg,
+        returned_objects=["last_object_clicked_tooltip", "last_object_clicked"],
     )
 
     if map_data:
-        if map_data.get("center"):
-            c = map_data["center"]
-            st.session_state[f"{prefix}_center"] = [c["lat"], c["lng"]]
-        if map_data.get("zoom") is not None:
-            st.session_state[f"{prefix}_zoom"] = int(map_data["zoom"])
-
         tooltip = map_data.get("last_object_clicked_tooltip")
         clicked_pt = map_data.get("last_object_clicked")
         click_sig = (tooltip, clicked_pt.get("lat") if clicked_pt else None, clicked_pt.get("lng") if clicked_pt else None)

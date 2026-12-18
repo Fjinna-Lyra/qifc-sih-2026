@@ -2,9 +2,37 @@
 Maritime Domain Models & IMO CII Compliance Calculations
 """
 
+import json
+import os
 from typing import Dict, List, Optional, Any
 from pydantic import BaseModel, Field
 import numpy as np
+
+_DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+
+
+def _load_json_data(filename: str) -> Dict[str, Any]:
+    path = os.path.join(_DATA_DIR, filename)
+    if os.path.isfile(path):
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {}
+
+
+CII_REFERENCE_DATA = _load_json_data("cii_reference_factors.json")
+FUEL_BENCHMARKS_DATA = _load_json_data("fuel_benchmarks.json")
+GRID_INTENSITY_DATA = _load_json_data("grid_carbon_intensity.json")
+
+
+def get_grid_carbon_intensity(country_code: Optional[str]) -> float:
+    """Returns Ember grid emissions intensity (gCO2e/kWh) for an ISO-2 country code, or world default."""
+    default_val = float(GRID_INTENSITY_DATA.get("world_default_gco2_per_kwh", 458.96))
+    if not country_code:
+        return default_val
+    entry = GRID_INTENSITY_DATA.get("countries", {}).get(country_code.strip().upper())
+    if entry and entry.get("gco2_per_kwh") is not None:
+        return float(entry["gco2_per_kwh"])
+    return default_val
 
 # Alternative Fuel Properties (LHV, Energy Density, Emissions, Cost)
 FUEL_PROPERTIES = {
@@ -208,41 +236,65 @@ MARITIME_ROUTES = {
     }
 }
 
-def calculate_cii_reference(dwt: float, vessel_type: str = "Container") -> float:
-    """Computes baseline CII_ref = a * (DWT) ^ (-c) as per IMO MEPC.337(76)."""
-    if "Container" in vessel_type:
-        a = 1984.0
-        c = 0.489
-    elif "Bulk" in vessel_type:
-        a = 4745.0
-        c = 0.622
-    elif "Tanker" in vessel_type:
-        a = 5247.0
-        c = 0.610
-    else:
-        a = 3000.0
-        c = 0.550
-    return float(a * (max(dwt, 1000.0) ** (-c)))
+def _resolve_cii_class(vessel_type: str) -> str:
+    vt = (vessel_type or "").lower()
+    if "container" in vt:
+        return "Container"
+    if "bulk" in vt:
+        return "Bulk"
+    if "tanker" in vt:
+        return "Tanker"
+    return "GeneralCargo"
 
-def evaluate_cii_rating(attained_cii: float, required_cii: float) -> Dict[str, Any]:
-    """Determines IMO CII Grade (A, B, C, D, E) based on ratio of attained to required CII."""
+
+def calculate_cii_reference(dwt: float, vessel_type: str = "Container", year: Optional[int] = None) -> float:
+    """Computes baseline CII_ref = a * (DWT)^(-c) per IMO MEPC.337(76), optionally applying MEPC.338(76) Z% reduction."""
+    cls_key = _resolve_cii_class(vessel_type)
+    cls_cfg = CII_REFERENCE_DATA.get("vessel_classes", {}).get(cls_key)
+    if cls_cfg:
+        a, c = float(cls_cfg["a"]), float(cls_cfg["c"])
+    elif cls_key == "Container":
+        a, c = 1984.0, 0.489
+    elif cls_key == "Bulk":
+        a, c = 4745.0, 0.622
+    elif cls_key == "Tanker":
+        a, c = 5247.0, 0.610
+    else:
+        a, c = 3000.0, 0.550
+
+    cii_ref = float(a * (max(dwt, 1000.0) ** (-c)))
+    if year is not None:
+        z_pct = float(CII_REFERENCE_DATA.get("z_reduction_factors_pct", {}).get(str(year), 0.0))
+        cii_ref *= (1.0 - z_pct / 100.0)
+    return cii_ref
+
+
+def evaluate_cii_rating(attained_cii: float, required_cii: float, vessel_type: str = "Container") -> Dict[str, Any]:
+    """Determines IMO CII Grade (A, B, C, D, E) using vessel-class dd vectors from MEPC.339(76)."""
+    cls_key = _resolve_cii_class(vessel_type)
+    dd = CII_REFERENCE_DATA.get("vessel_classes", {}).get(cls_key, {}).get("dd_vectors", {})
+    d1 = float(dd.get("d1", 0.83))
+    d2 = float(dd.get("d2", 0.94))
+    d3 = float(dd.get("d3", 1.06))
+    d4 = float(dd.get("d4", 1.19))
+
     ratio = attained_cii / max(required_cii, 1e-6)
-    if ratio < 0.83:
+    if ratio < d1:
         grade = "A"
         desc = "Major Superior Performance (Eco Leader)"
         compliant = True
         color = "#10B981"
-    elif ratio < 0.94:
+    elif ratio < d2:
         grade = "B"
         desc = "Minor Superior Performance"
         compliant = True
         color = "#34D399"
-    elif ratio <= 1.06:
+    elif ratio <= d3:
         grade = "C"
         desc = "Moderate / Compliant Performance"
         compliant = True
         color = "#FBBF24"
-    elif ratio <= 1.19:
+    elif ratio <= d4:
         grade = "D"
         desc = "Inferior Performance (Warning)"
         compliant = False

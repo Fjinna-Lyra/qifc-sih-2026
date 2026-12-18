@@ -8,6 +8,7 @@ _workspace_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _workspace_root not in sys.path:
     sys.path.insert(0, _workspace_root)
 
+import json
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -56,6 +57,33 @@ def render_predictor_tab():
             label="Training Dataset Size", 
             value=f"{metadata.get('train_samples', 5152) + metadata.get('test_samples', 1288):,} voyages"
         )
+
+    val_path = os.path.join(_workspace_root, "models", "eu_mrv_validation.json")
+    if os.path.isfile(val_path):
+        with open(val_path, "r", encoding="utf-8") as vf:
+            mrv_val = json.load(vf)
+        with st.expander(f"Real-World EU-MRV Validation ({mrv_val.get('total_cleaned_vessels', 0):,} vessels, 2025)", expanded=False):
+            vm = mrv_val.get("metrics", {})
+            vc1, vc2, vc3, vc4 = st.columns(4)
+            vc1.metric("EU-MRV Held-Out R²", f"{vm.get('r2', 0.0):.4f}")
+            vc2.metric("EU-MRV MAE (per 1k nm)", f"{vm.get('mae', 0.0):.2f} t")
+            vc3.metric("EU-MRV RMSE (per 1k nm)", f"{vm.get('rmse', 0.0):.2f} t")
+            vc4.metric("Evaluated Ships", f"{mrv_val.get('evaluated_sample_size', 0):,}")
+
+            by_type = mrv_val.get("by_ship_type", {})
+            if by_type:
+                rows = [
+                    {
+                        "Ship Type": k,
+                        "Vessels": v["count"],
+                        "Actual Mean (t/1k nm)": v["mean_actual_tons_per_1000nm"],
+                        "Predicted Mean (t/1k nm)": v["mean_pred_tons_per_1000nm"],
+                        "MAE (t/1k nm)": v["mae_tons_per_1000nm"],
+                        "MAPE (%)": v["mape_pct"],
+                    }
+                    for k, v in by_type.items()
+                ]
+                st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
     st.markdown("---")
 

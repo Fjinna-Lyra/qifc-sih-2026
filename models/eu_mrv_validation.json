@@ -1,0 +1,63 @@
+{
+  "source_file": "2025-v114-17122026-EU MRV Publication of information.xlsx",
+  "total_cleaned_vessels": 11664,
+  "evaluated_sample_size": 2333,
+  "evaluation_unit": "metric tons per 1,000 nm voyage equivalent (held-out 20% EU-MRV test split)",
+  "baseline_before_eu_mrv": {
+    "r2": 0.6798,
+    "rmse": 37.4654,
+    "mae": 28.4501,
+    "mape_pct": 48.98
+  },
+  "metrics": {
+    "r2": 0.6113,
+    "rmse": 41.2778,
+    "mae": 28.8178,
+    "mape_pct": 56.85
+  },
+  "model_train_test_r2": 0.8939,
+  "cii_grade_distribution": {
+    "A": 9598,
+    "B": 659,
+    "C": 559,
+    "E": 508,
+    "D": 340
+  },
+  "by_ship_type": {
+    "Bulk carrier": {
+      "count": 721,
+      "mean_actual_tons_per_1000nm": 85.83,
+      "mean_pred_tons_per_1000nm": 87.71,
+      "mae_tons_per_1000nm": 14.82,
+      "mape_pct": 18.76
+    },
+    "Chemical tanker": {
+      "count": 288,
+      "mean_actual_tons_per_1000nm": 81.17,
+      "mean_pred_tons_per_1000nm": 102.91,
+      "mae_tons_per_1000nm": 26.88,
+      "mape_pct": 40.6
+    },
+    "Container ship": {
+      "count": 435,
+      "mean_actual_tons_per_1000nm": 180.07,
+      "mean_pred_tons_per_1000nm": 182.91,
+      "mae_tons_per_1000nm": 40.72,
+      "mape_pct": 31.03
+    },
+    "General cargo ship": {
+      "count": 558,
+      "mean_actual_tons_per_1000nm": 41.2,
+      "mean_pred_tons_per_1000nm": 77.46,
+      "mae_tons_per_1000nm": 37.9,
+      "mape_pct": 150.59
+    },
+    "Oil tanker": {
+      "count": 331,
+      "mean_actual_tons_per_1000nm": 132.01,
+      "mean_pred_tons_per_1000nm": 138.31,
+      "mae_tons_per_1000nm": 30.05,
+      "mape_pct": 29.86
+    }
+  }
+}
