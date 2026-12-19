@@ -83,7 +83,7 @@ def render_predictor_tab():
                     }
                     for k, v in by_type.items()
                 ]
-                st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame(rows), width='stretch', hide_index=True)
 
     st.markdown("---")
 
@@ -238,7 +238,7 @@ def render_predictor_tab():
             height=350,
             margin=dict(l=20, r=20, t=40, b=20)
         )
-        st.plotly_chart(fig_sens, use_container_width=True)
+        st.plotly_chart(fig_sens, width='stretch')
 
     else:
         st.subheader("Batch Evaluation & Diagnostics")
@@ -286,7 +286,7 @@ def render_predictor_tab():
                     name="Ideal Fit (y=x)",
                     line=dict(color="#10B981", dash="dash", width=2)
                 ))
-                st.plotly_chart(fig_scatter, use_container_width=True)
+                st.plotly_chart(fig_scatter, width='stretch')
 
             st.markdown("#### Feature Importance Ranking")
             if "feature_importance" in metadata:
@@ -302,4 +302,4 @@ def render_predictor_tab():
                     color_continuous_scale="Viridis",
                     template="plotly_dark"
                 )
-                st.plotly_chart(fig_feat, use_container_width=True)
+                st.plotly_chart(fig_feat, width='stretch')

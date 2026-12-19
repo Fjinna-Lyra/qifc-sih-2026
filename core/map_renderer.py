@@ -4,11 +4,26 @@ Uses canvas rendering (prefer_canvas=True), individual CircleMarkers (no cluster
 UN/LOCODE tooltips for click identification, and antimeridian-safe static route lines.
 """
 
+from functools import lru_cache
+import json
+import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 import folium
 
 _UNLOCODE_RE = re.compile(r"\[([A-Z0-9]{5})\]")
+_SHIPPING_LANES_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "shipping_lanes.geojson"
+)
+
+
+@lru_cache(maxsize=1)
+def load_shipping_lanes() -> Optional[Dict[str, Any]]:
+    """Loads Global Shipping Lanes GeoJSON from data/shipping_lanes.geojson if present."""
+    if os.path.isfile(_SHIPPING_LANES_PATH):
+        with open(_SHIPPING_LANES_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return None
 
 
 def extract_unlocode_from_tooltip(tooltip: Optional[str]) -> Optional[str]:
@@ -19,32 +34,60 @@ def extract_unlocode_from_tooltip(tooltip: Optional[str]) -> Optional[str]:
     return m.group(1) if m else None
 
 
+def _wrap_lng(lng: float) -> float:
+    """Normalizes longitude to [-180.0, 180.0]."""
+    wrapped = ((float(lng) + 180.0) % 360.0) - 180.0
+    if wrapped == -180.0 and float(lng) > 0:
+        return 180.0
+    return wrapped
+
+
 def split_antimeridian(coords: Optional[List[List[float]]]) -> List[List[Tuple[float, float]]]:
-    """Splits [lng, lat] path into [(lat, lng), ...] segments without crossing the date line."""
+    """Splits [lng, lat] path into [(lat, lng), ...] segments, wrapping cleanly across +/-180."""
     if not coords or len(coords) < 2:
         return []
     segments: List[List[Tuple[float, float]]] = [[]]
-    for lng, lat in coords:
-        pt = (float(lat), float(lng))
+    for raw_lng, raw_lat in coords:
+        lat = float(raw_lat)
+        lng = _wrap_lng(float(raw_lng))
         cur = segments[-1]
-        if cur and abs(pt[1] - cur[-1][1]) > 180.0:
-            segments.append([pt])
-        else:
-            cur.append(pt)
+        if cur:
+            prev_lat, prev_lng = cur[-1]
+            diff = lng - prev_lng
+            if abs(diff) > 180.0:
+                # Crossed antimeridian: interpolate exact latitude at +/-180 edge
+                if diff > 180.0:
+                    # prev_lng near -180, lng near +180 (heading west)
+                    adj_lng = lng - 360.0
+                    t = (-180.0 - prev_lng) / (adj_lng - prev_lng) if adj_lng != prev_lng else 0.5
+                    lat_cross = prev_lat + t * (lat - prev_lat)
+                    cur.append((lat_cross, -180.0))
+                    segments.append([(lat_cross, 180.0), (lat, lng)])
+                else:
+                    # prev_lng near +180, lng near -180 (heading east)
+                    adj_lng = lng + 360.0
+                    t = (180.0 - prev_lng) / (adj_lng - prev_lng) if adj_lng != prev_lng else 0.5
+                    lat_cross = prev_lat + t * (lat - prev_lat)
+                    cur.append((lat_cross, 180.0))
+                    segments.append([(lat_cross, -180.0), (lat, lng)])
+                continue
+        cur.append((lat, lng))
     return [seg for seg in segments if len(seg) >= 2]
 
 
 def build_base_map() -> folium.Map:
-    """Builds a constant base Folium map so st_folium never remounts its iframe."""
-    return folium.Map(
-        location=[20.0, 15.0],
+    """Builds a constant base Folium map clipped at +/-180 so antimeridian routes meet the map edges."""
+    m = folium.Map(
+        location=[20.0, 0.0],
         zoom_start=2,
-        tiles="OpenStreetMap",
+        tiles=None,
         prefer_canvas=True,
         min_zoom=2,
         max_bounds=True,
         control_scale=False,
     )
+    folium.TileLayer("OpenStreetMap", no_wrap=True).add_to(m)
+    return m
 
 
 def compute_route_view(
@@ -78,8 +121,21 @@ def _add_port_and_route_layers(
     origin_unlocode: Optional[str] = None,
     dest_unlocode: Optional[str] = None,
     sea_route_coords: Optional[List[List[float]]] = None,
+    show_shipping_lanes: bool = False,
 ) -> List[Tuple[float, float]]:
-    """Adds ordered port CircleMarkers (Small -> Medium -> Large -> Selected) and route polylines."""
+    """Adds optional shipping lanes, ordered port CircleMarkers (Small -> Medium -> Large -> Selected), and route polylines."""
+    if show_shipping_lanes:
+        lanes = load_shipping_lanes()
+        if lanes:
+            def _lane_style(feature: Dict[str, Any]) -> Dict[str, Any]:
+                ltype = (feature.get("properties") or {}).get("Type", "")
+                if ltype == "Major":
+                    return {"color": "#0ea5e9", "weight": 1.8, "opacity": 0.45, "interactive": False}
+                if ltype == "Middle":
+                    return {"color": "#38bdf8", "weight": 1.1, "opacity": 0.30, "interactive": False}
+                return {"color": "#64748b", "weight": 0.7, "opacity": 0.20, "interactive": False}
+
+            folium.GeoJson(lanes, name="Global Shipping Lanes", style_function=_lane_style).add_to(target)
     selected_codes = {c for c in (origin_unlocode, dest_unlocode) if c}
     small_ports = []
     medium_ports = []
@@ -135,10 +191,18 @@ def build_map_layers(
     origin_unlocode: Optional[str] = None,
     dest_unlocode: Optional[str] = None,
     sea_route_coords: Optional[List[List[float]]] = None,
+    show_shipping_lanes: bool = False,
 ) -> folium.FeatureGroup:
-    """Builds a FeatureGroup containing port markers and optional sea route for st_folium."""
+    """Builds a FeatureGroup containing port markers, optional shipping lanes, and sea route for st_folium."""
     fg = folium.FeatureGroup(name="Ports and Route")
-    _add_port_and_route_layers(fg, ports, origin_unlocode, dest_unlocode, sea_route_coords)
+    _add_port_and_route_layers(
+        fg,
+        ports,
+        origin_unlocode,
+        dest_unlocode,
+        sea_route_coords,
+        show_shipping_lanes=show_shipping_lanes,
+    )
     return fg
 
 
@@ -150,19 +214,28 @@ def build_map(
     center: Optional[List[float]] = None,
     zoom: int = 2,
     fit_route_bounds: bool = False,
+    show_shipping_lanes: bool = False,
 ) -> folium.Map:
     """Builds a canvas-rendered Folium map with ports and optional static sea route."""
     m = folium.Map(
-        location=center or [20.0, 15.0],
+        location=center or [20.0, 0.0],
         zoom_start=zoom,
-        tiles="OpenStreetMap",
+        tiles=None,
         prefer_canvas=True,
         min_zoom=2,
         max_bounds=True,
         control_scale=False,
     )
+    folium.TileLayer("OpenStreetMap", no_wrap=True).add_to(m)
 
-    all_pts = _add_port_and_route_layers(m, ports, origin_unlocode, dest_unlocode, sea_route_coords)
+    all_pts = _add_port_and_route_layers(
+        m,
+        ports,
+        origin_unlocode,
+        dest_unlocode,
+        sea_route_coords,
+        show_shipping_lanes=show_shipping_lanes,
+    )
     if fit_route_bounds and len(all_pts) >= 2:
         lats = [pt[0] for pt in all_pts]
         lngs = [pt[1] for pt in all_pts]

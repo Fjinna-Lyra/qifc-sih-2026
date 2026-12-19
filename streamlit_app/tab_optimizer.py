@@ -28,6 +28,8 @@ from core.carbon_economics import (
     compute_voyage_fuel_economics,
 )
 from core.ports_data import GLOBAL_PORTS, PORTS_BY_UNLOCODE, haversine_nm
+from core.metocean import get_route_metocean
+from streamlit_app.map_selector import render_metocean_panel
 from core.map_renderer import (
     build_base_map,
     build_map_layers,
@@ -175,13 +177,14 @@ def render_optimizer_tab():
         st.button(
             "Close Port Map" if st.session_state["st_opt_show_map"] else "Open Port Map",
             key="st_opt_toggle_map",
-            use_container_width=True,
+            width='stretch',
             on_click=_toggle_map_callback,
         )
 
         custom_origin_name = None
         custom_dest_name = None
         custom_dist_nm = None
+        custom_weather_factor = None
 
         if selected_route_id == "CUSTOM_MAP":
             st.session_state["st_opt_show_map"] = True
@@ -285,7 +288,7 @@ def render_optimizer_tab():
                 key="st_opt_tier_filter",
             )
         with f_col2:
-            st.button("Clear selection", on_click=_clear_selection_callback, use_container_width=True, key="st_opt_clear_ports")
+            st.button("Clear selection", on_click=_clear_selection_callback, width='stretch', key="st_opt_clear_ports")
 
         if tier_filter.startswith("Main"):
             filtered_ports = [p for p in GLOBAL_PORTS if p.get("isMainPort")]
@@ -322,6 +325,7 @@ def render_optimizer_tab():
             custom_dist_nm = max(50.0, sea_res["distance_nm"] if sea_res else haversine_nm(op["lat"], op["lng"], dp["lat"], dp["lng"]))
 
         st.caption("Tap a port to set origin, tap another to set destination.")
+        show_lanes = st.checkbox("Show Global Shipping Lanes", value=False, key="st_opt_show_lanes")
 
         fit_once = bool(st.session_state.pop("fit_route_once", False))
         route_coords = sea_res["geojson"]["geometry"]["coordinates"] if sea_res else None
@@ -333,6 +337,7 @@ def render_optimizer_tab():
             origin_unlocode=origin_code,
             dest_unlocode=dest_code,
             sea_route_coords=route_coords,
+            show_shipping_lanes=show_lanes,
         )
 
         map_data = st_folium(
@@ -350,6 +355,8 @@ def render_optimizer_tab():
             st.rerun()
 
         if sea_res and op and dp:
+            metocean = get_route_metocean(sea_res["geojson"]["geometry"]["coordinates"])
+            custom_weather_factor = float(metocean["weather_factor"])
             straits_str = ", ".join(sea_res["straits_passed"]) if sea_res["straits_passed"] else "Open Ocean"
             st.dataframe(
                 pd.DataFrame([{
@@ -358,10 +365,12 @@ def render_optimizer_tab():
                     "Distance": f"{sea_res['distance_nm']:,.1f} nm ({sea_res['distance_km']:,.0f} km)",
                     "Est. Time": f"{sea_res['transit_days']} days",
                     "Passages": straits_str,
+                    "Sea-State": f"Hs {metocean['avg_wave_height_m']}m · {metocean['avg_wind_knots']}kt (wf={custom_weather_factor})",
                 }]),
-                use_container_width=True,
+                width='stretch',
                 hide_index=True,
             )
+            render_metocean_panel(metocean)
             st.caption("Disclaimer: Estimates only — excludes port handling, customs clearance, and waiting time.")
 
     st.markdown("<br>", unsafe_allow_html=True)
@@ -384,6 +393,7 @@ def render_optimizer_tab():
         custom_origin=custom_origin_name,
         custom_destination=custom_dest_name,
         custom_distance_nm=custom_dist_nm,
+        custom_weather_factor=custom_weather_factor,
         allowed_fuels=selected_fuels,
         enable_shore_power=enable_shore,
         pop_size=pop_size,
@@ -420,7 +430,11 @@ def render_optimizer_tab():
     route_label = (
         f"{custom_origin_name} -> {custom_dest_name}"
         if selected_route_id == "CUSTOM_MAP" and custom_origin_name and custom_dest_name
-        else MARITIME_ROUTES[selected_route_id]["name"]
+        else (
+            "Custom Map Route"
+            if selected_route_id == "CUSTOM_MAP"
+            else MARITIME_ROUTES.get(selected_route_id, MARITIME_ROUTES["R-01"])["name"]
+        )
     )
     dist_val = float(custom_dist_nm or MARITIME_ROUTES.get(selected_route_id, {}).get("distance_nm", 0.0))
     run_sig = f"{route_label}|{dist_val:.1f}|{req.algorithm}|{cargo_demand}|{pop_size}|{generations}"
@@ -506,7 +520,7 @@ def render_optimizer_tab():
             height=450,
             margin=dict(l=20, r=20, t=40, b=20)
         )
-        st.plotly_chart(fig_pareto, use_container_width=True)
+        st.plotly_chart(fig_pareto, width='stretch')
 
     st.markdown("---")
     st.subheader("Optimal Fleet Composition & Vessel Assignment Details")
@@ -542,7 +556,7 @@ def render_optimizer_tab():
                 "CII Grade": v["cii_grade"]
             })
             
-        st.dataframe(pd.DataFrame(vessels_table), use_container_width=True)
+        st.dataframe(pd.DataFrame(vessels_table), width='stretch')
 
         st.download_button(
             label="Download Selected Fleet Plan (JSON)",
@@ -556,7 +570,7 @@ def render_optimizer_tab():
     st.subheader(f"Green-Fuel Carbon Tax Crossover ({dist_val:,.0f} nm Route)")
     st.plotly_chart(
         build_crossover_chart(distance_nm=dist_val, carbon_tax_per_ton=float(carbon_tax_val)),
-        use_container_width=True,
+        width='stretch',
     )
     econ_rows = compute_voyage_fuel_economics(distance_nm=dist_val, carbon_tax_per_ton=float(carbon_tax_val))
     econ_table = [
@@ -571,7 +585,7 @@ def render_optimizer_tab():
         }
         for r in econ_rows
     ]
-    st.dataframe(pd.DataFrame(econ_table), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(econ_table), width='stretch', hide_index=True)
 
     st.markdown("---")
     h_col1, h_col2 = st.columns([4, 1])
@@ -584,6 +598,6 @@ def render_optimizer_tab():
 
     history_rows = get_optimization_history(limit=15)
     if history_rows:
-        st.dataframe(pd.DataFrame(history_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(history_rows), width='stretch', hide_index=True)
     else:
         st.caption("No optimization runs recorded yet.")

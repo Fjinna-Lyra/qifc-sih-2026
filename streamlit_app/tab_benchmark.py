@@ -9,7 +9,8 @@ import plotly.graph_objects as go
 from core.maritime_models import MARITIME_ROUTES
 from core.benchmark import run_benchmark_suite
 from core.ports_data import PORTS_BY_UNLOCODE, haversine_nm
-from streamlit_app.map_selector import apply_pending_map_state, render_port_map_picker
+from core.metocean import get_route_metocean
+from streamlit_app.map_selector import apply_pending_map_state, render_metocean_panel, render_port_map_picker
 
 ENGINE_COLORS = {
     "qiea": ("QIEA", "#0EA5E9"),
@@ -56,7 +57,7 @@ def render_benchmark_tab():
         st.button(
             "Close Port Map" if st.session_state["st_bench_show_map"] else "Open Port Map",
             key="st_bench_toggle_map",
-            use_container_width=True,
+            width='stretch',
             on_click=_toggle_bench_map,
         )
         if bench_route == "CUSTOM_MAP":
@@ -85,9 +86,9 @@ def render_benchmark_tab():
         else:
             bench_tax = 0.0
 
-        run_bench_btn = st.button("Run 4-Engine Benchmark", use_container_width=True, type="primary", key="st_bench_run_btn")
+        run_bench_btn = st.button("Run 4-Engine Benchmark", width='stretch', type="primary", key="st_bench_run_btn")
 
-    custom_o_name, custom_d_name, custom_d_nm = None, None, None
+    custom_o_name, custom_d_name, custom_d_nm, custom_wf = None, None, None, None
     if st.session_state.get("st_bench_show_map", False):
         st.markdown("---")
         bo_code, bd_code, b_sea = render_port_map_picker("bench_map", speed_knots=14.0)
@@ -97,6 +98,10 @@ def render_benchmark_tab():
             custom_o_name = f"{bop['name']} ({bop['country']})"
             custom_d_name = f"{bdp['name']} ({bdp['country']})"
             custom_d_nm = max(50.0, b_sea["distance_nm"] if b_sea else haversine_nm(bop["lat"], bop["lng"], bdp["lat"], bdp["lng"]))
+        if b_sea:
+            b_metocean = get_route_metocean(b_sea["geojson"]["geometry"]["coordinates"])
+            custom_wf = float(b_metocean["weather_factor"])
+            render_metocean_panel(b_metocean)
 
     with col_b_run:
         if run_bench_btn or "st_bench_last_results" not in st.session_state:
@@ -117,6 +122,7 @@ def render_benchmark_tab():
                 custom_origin=custom_o_name,
                 custom_destination=custom_d_name,
                 custom_distance_nm=custom_d_nm,
+                custom_weather_factor=custom_wf,
             )
             progress_bar.empty()
             st.session_state["st_bench_last_results"] = bench_results
@@ -138,7 +144,7 @@ def render_benchmark_tab():
                 "Std GHG (t)": f"{d['std_emissions_tons']:,.1f}",
                 "Mean Runtime (s)": f"{d['runtime_seconds']:.3f}",
             })
-        st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(table_rows), width='stretch', hide_index=True)
 
         # Convergence Curves with Hybrid Phase Switch Marker
         fig_conv = go.Figure()
@@ -165,7 +171,7 @@ def render_benchmark_tab():
             xaxis_title="Generation", yaxis_title="Best Cost ($)",
             template="plotly_dark", height=360,
         )
-        st.plotly_chart(fig_conv, use_container_width=True)
+        st.plotly_chart(fig_conv, width='stretch')
 
         # Pareto Front Comparison
         fig_pf = go.Figure()
@@ -183,4 +189,4 @@ def render_benchmark_tab():
             xaxis_title="Total Cost ($)", yaxis_title="Lifecycle GHG (Tons CO2-eq)",
             template="plotly_dark", height=360,
         )
-        st.plotly_chart(fig_pf, use_container_width=True)
+        st.plotly_chart(fig_pf, width='stretch')

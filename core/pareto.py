@@ -16,7 +16,7 @@ def resolve_optimization_route(req: OptimizationRequest) -> Dict[str, Any]:
             "origin": origin,
             "destination": dest,
             "distance_nm": float(req.custom_distance_nm),
-            "avg_weather_factor": 1.08,
+            "avg_weather_factor": float(req.custom_weather_factor) if req.custom_weather_factor is not None else 1.08,
             "dominant_weather": "Moderate",
             "shore_power_avail_origin": req.enable_shore_power,
             "shore_power_avail_dest": req.enable_shore_power,
