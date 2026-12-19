@@ -74,7 +74,7 @@ This repository implements an end-to-end **Quantum-Inspired Green Fleet Manageme
 | **D9: Benchmarking Suite** | Generational convergence curves, hypervolume, Schott's Spacing metric, and runtime comparison | [`core/benchmark.py`](core/benchmark.py), [`streamlit_app/tab_benchmark.py`](streamlit_app/tab_benchmark.py) | Complete |
 | **D10: REST API Backend** | FastAPI application exposing generic endpoints for prediction, optimization, and benchmarks | [`backend/app.py`](backend/app.py) | Complete |
 | **D11: Streamlit App** | Standalone internal testing dashboard directly utilizing `/core` | [`streamlit_app/app.py`](streamlit_app/app.py) | Complete |
-| **D12: Modern React Frontend** | Production UI (Vite + Tailwind + Lucide + Recharts) for fleet selection, Pareto explorer & what-if diagnostics | [`frontend/src/App.jsx`](frontend/src/App.jsx) | Complete |
+| **D12: Modern React Frontend** | Production UI (Vite + Tailwind + Recharts + Globe) for fleet selection, Pareto explorer & what-if diagnostics | [`frontend-v2/src/App.jsx`](frontend-v2/src/App.jsx) | Complete |
 
 ---
 
@@ -167,15 +167,9 @@ qifc-sih-2026/
 │   ├── tab_scenarios.py            # Tab 2: Alternative Fuels & Green Corridors
 │   ├── tab_benchmark.py            # Tab 3: Adversarial QIEA vs NSGA-II Benchmarks
 │   └── tab_predictor.py            # Tab 4: AI Predictor & What-if UI
-├── frontend/                       # Modern React Frontend (Vite + Tailwind + Recharts)
+├── frontend-v2/                    # Modern React Frontend (Vite + Tailwind + Recharts)
 │   ├── src/
-│   │   ├── api/client.js           # Axios API client connecting to FastAPI backend
-│   │   ├── components/             # Reusable UI (Navbar, StatCard, CIIGauge, etc.)
-│   │   ├── pages/                  # Views: Overview, Predictor, Optimizer, Scenarios, Benchmark
-│   │   ├── App.jsx
-│   │   └── index.css               # Maritime dark theme styles
-│   ├── package.json
-│   └── vite.config.js
+│   └── package.json
 ├── datasets/                       # Real maritime datasets
 │   ├── ship_fuel_efficiency.csv    # 1,440 real voyage records across 120 vessels
 │   └── methane-emissions.csv       # IMO/OWID shipping emissions reference
@@ -199,16 +193,15 @@ qifc-sih-2026/
 
 ### One-click start (Windows)
 Double-click **`start-project.bat`** in the repo root. On first run it creates `.venv` (Python 3.12)
-and installs the npm packages; after that it starts all four services and opens the browser:
+and installs the npm packages; after that it starts all three services and opens the browser:
 
 | Service | URL |
 |---|---|
 | Main frontend (`frontend-v2/`, demo UI) | http://localhost:5174 |
-| Classic React frontend (`frontend/`) | http://localhost:5173 |
 | Streamlit console | http://localhost:8501 |
 | FastAPI backend + docs | http://localhost:8000/docs |
 
-Close the four "QIFC" windows to stop everything. The manual steps below do the same by hand.
+Close the three "QIFC" windows to stop everything. The manual steps below do the same by hand.
 
 **No Node.js, or Vite blocked (e.g. by Windows Application Control)?** The backend also serves a
 pre-built copy of the main frontend (`frontend-v2/dist`) at **http://localhost:8000**. The launcher
@@ -245,11 +238,11 @@ python -m uvicorn backend.app:app --host 0.0.0.0 --port 8000 --reload
 
 ### 4. Launch the React Frontend (Vite)
 ```bash
-cd frontend
+cd frontend-v2
 npm install
 npm run dev
 ```
-*Access the React UI at `http://localhost:5173`.*
+*Access the React UI at `http://localhost:5174`.*
 
 ### 5. Launch the Streamlit Testing Dashboard (Optional / Fallback)
 ```bash

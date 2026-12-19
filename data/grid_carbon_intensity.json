@@ -1,0 +1,1262 @@
+{
+  "source": "Ember Yearly Electricity Data (release_generation_yearly_global.csv)",
+  "metric": "Emissions intensity (gCO2e/kWh) - Total generation",
+  "world_default_gco2_per_kwh": 458.96,
+  "world_default_year": 2025,
+  "countries": {
+    "AW": {
+      "country": "Aruba",
+      "iso3": "ABW",
+      "year": 2024,
+      "gco2_per_kwh": 541.42
+    },
+    "AF": {
+      "country": "Afghanistan",
+      "iso3": "AFG",
+      "year": 2024,
+      "gco2_per_kwh": 88.78
+    },
+    "AO": {
+      "country": "Angola",
+      "iso3": "AGO",
+      "year": 2024,
+      "gco2_per_kwh": 182.96
+    },
+    "AL": {
+      "country": "Albania",
+      "iso3": "ALB",
+      "year": 2025,
+      "gco2_per_kwh": 26.27
+    },
+    "AE": {
+      "country": "United Arab Emirates",
+      "iso3": "ARE",
+      "year": 2025,
+      "gco2_per_kwh": 469.66
+    },
+    "AR": {
+      "country": "Argentina",
+      "iso3": "ARG",
+      "year": 2025,
+      "gco2_per_kwh": 344.88
+    },
+    "AM": {
+      "country": "Armenia",
+      "iso3": "ARM",
+      "year": 2025,
+      "gco2_per_kwh": 241.94
+    },
+    "AS": {
+      "country": "American Samoa",
+      "iso3": "ASM",
+      "year": 2024,
+      "gco2_per_kwh": 610.81
+    },
+    "AG": {
+      "country": "Antigua and Barbuda",
+      "iso3": "ATG",
+      "year": 2024,
+      "gco2_per_kwh": 613.08
+    },
+    "AU": {
+      "country": "Australia",
+      "iso3": "AUS",
+      "year": 2025,
+      "gco2_per_kwh": 517.96
+    },
+    "AT": {
+      "country": "Austria",
+      "iso3": "AUT",
+      "year": 2025,
+      "gco2_per_kwh": 116.61
+    },
+    "AZ": {
+      "country": "Azerbaijan",
+      "iso3": "AZE",
+      "year": 2025,
+      "gco2_per_kwh": 630.62
+    },
+    "BI": {
+      "country": "Burundi",
+      "iso3": "BDI",
+      "year": 2024,
+      "gco2_per_kwh": 175.68
+    },
+    "BE": {
+      "country": "Belgium",
+      "iso3": "BEL",
+      "year": 2025,
+      "gco2_per_kwh": 151.26
+    },
+    "BJ": {
+      "country": "Benin",
+      "iso3": "BEN",
+      "year": 2024,
+      "gco2_per_kwh": 494.59
+    },
+    "BF": {
+      "country": "Burkina Faso",
+      "iso3": "BFA",
+      "year": 2024,
+      "gco2_per_kwh": 489.56
+    },
+    "BD": {
+      "country": "Bangladesh",
+      "iso3": "BGD",
+      "year": 2025,
+      "gco2_per_kwh": 690.31
+    },
+    "BG": {
+      "country": "Bulgaria",
+      "iso3": "BGR",
+      "year": 2025,
+      "gco2_per_kwh": 275.35
+    },
+    "BH": {
+      "country": "Bahrain",
+      "iso3": "BHR",
+      "year": 2024,
+      "gco2_per_kwh": 902.48
+    },
+    "BS": {
+      "country": "Bahamas",
+      "iso3": "BHS",
+      "year": 2024,
+      "gco2_per_kwh": 645.59
+    },
+    "BA": {
+      "country": "Bosnia Herzegovina",
+      "iso3": "BIH",
+      "year": 2025,
+      "gco2_per_kwh": 569.32
+    },
+    "BY": {
+      "country": "Belarus",
+      "iso3": "BLR",
+      "year": 2025,
+      "gco2_per_kwh": 314.42
+    },
+    "BZ": {
+      "country": "Belize",
+      "iso3": "BLZ",
+      "year": 2024,
+      "gco2_per_kwh": 166.32
+    },
+    "BO": {
+      "country": "Bolivia",
+      "iso3": "BOL",
+      "year": 2025,
+      "gco2_per_kwh": 481.28
+    },
+    "BR": {
+      "country": "Brazil",
+      "iso3": "BRA",
+      "year": 2025,
+      "gco2_per_kwh": 109.22
+    },
+    "BB": {
+      "country": "Barbados",
+      "iso3": "BRB",
+      "year": 2024,
+      "gco2_per_kwh": 548.05
+    },
+    "BN": {
+      "country": "Brunei Darussalam",
+      "iso3": "BRN",
+      "year": 2024,
+      "gco2_per_kwh": 893.15
+    },
+    "BT": {
+      "country": "Bhutan",
+      "iso3": "BTN",
+      "year": 2024,
+      "gco2_per_kwh": 23.8
+    },
+    "BW": {
+      "country": "Botswana",
+      "iso3": "BWA",
+      "year": 2024,
+      "gco2_per_kwh": 839.4
+    },
+    "CF": {
+      "country": "Central African Republic",
+      "iso3": "CAF",
+      "year": 2023,
+      "gco2_per_kwh": 31.25
+    },
+    "CA": {
+      "country": "Canada",
+      "iso3": "CAN",
+      "year": 2025,
+      "gco2_per_kwh": 191.59
+    },
+    "CH": {
+      "country": "Switzerland",
+      "iso3": "CHE",
+      "year": 2025,
+      "gco2_per_kwh": 39.05
+    },
+    "CL": {
+      "country": "Chile",
+      "iso3": "CHL",
+      "year": 2025,
+      "gco2_per_kwh": 290.6
+    },
+    "CN": {
+      "country": "China",
+      "iso3": "CHN",
+      "year": 2025,
+      "gco2_per_kwh": 528.28
+    },
+    "CI": {
+      "country": "Cote d'Ivoire",
+      "iso3": "CIV",
+      "year": 2024,
+      "gco2_per_kwh": 398.38
+    },
+    "CM": {
+      "country": "Cameroon",
+      "iso3": "CMR",
+      "year": 2024,
+      "gco2_per_kwh": 219.86
+    },
+    "CD": {
+      "country": "Congo (DRC)",
+      "iso3": "COD",
+      "year": 2024,
+      "gco2_per_kwh": 24.17
+    },
+    "CG": {
+      "country": "Congo",
+      "iso3": "COG",
+      "year": 2024,
+      "gco2_per_kwh": 715.57
+    },
+    "CK": {
+      "country": "Cook Islands (the)",
+      "iso3": "COK",
+      "year": 2024,
+      "gco2_per_kwh": 500.0
+    },
+    "CO": {
+      "country": "Colombia",
+      "iso3": "COL",
+      "year": 2025,
+      "gco2_per_kwh": 184.82
+    },
+    "KM": {
+      "country": "Comoros",
+      "iso3": "COM",
+      "year": 2023,
+      "gco2_per_kwh": 620.0
+    },
+    "CV": {
+      "country": "Cabo Verde",
+      "iso3": "CPV",
+      "year": 2024,
+      "gco2_per_kwh": 494.85
+    },
+    "CR": {
+      "country": "Costa Rica",
+      "iso3": "CRI",
+      "year": 2025,
+      "gco2_per_kwh": 24.59
+    },
+    "CU": {
+      "country": "Cuba",
+      "iso3": "CUB",
+      "year": 2024,
+      "gco2_per_kwh": 632.77
+    },
+    "KY": {
+      "country": "Cayman Islands",
+      "iso3": "CYM",
+      "year": 2024,
+      "gco2_per_kwh": 638.69
+    },
+    "CY": {
+      "country": "Cyprus",
+      "iso3": "CYP",
+      "year": 2025,
+      "gco2_per_kwh": 505.2
+    },
+    "CZ": {
+      "country": "Czechia",
+      "iso3": "CZE",
+      "year": 2025,
+      "gco2_per_kwh": 400.83
+    },
+    "DE": {
+      "country": "Germany",
+      "iso3": "DEU",
+      "year": 2025,
+      "gco2_per_kwh": 334.12
+    },
+    "DJ": {
+      "country": "Djibouti",
+      "iso3": "DJI",
+      "year": 2024,
+      "gco2_per_kwh": 215.69
+    },
+    "DM": {
+      "country": "Dominica",
+      "iso3": "DMA",
+      "year": 2023,
+      "gco2_per_kwh": 537.5
+    },
+    "DK": {
+      "country": "Denmark",
+      "iso3": "DNK",
+      "year": 2025,
+      "gco2_per_kwh": 111.96
+    },
+    "DO": {
+      "country": "Dominican Republic",
+      "iso3": "DOM",
+      "year": 2025,
+      "gco2_per_kwh": 509.45
+    },
+    "DZ": {
+      "country": "Algeria",
+      "iso3": "DZA",
+      "year": 2024,
+      "gco2_per_kwh": 633.21
+    },
+    "EC": {
+      "country": "Ecuador",
+      "iso3": "ECU",
+      "year": 2025,
+      "gco2_per_kwh": 158.0
+    },
+    "EG": {
+      "country": "Egypt",
+      "iso3": "EGY",
+      "year": 2025,
+      "gco2_per_kwh": 558.91
+    },
+    "ER": {
+      "country": "Eritrea",
+      "iso3": "ERI",
+      "year": 2024,
+      "gco2_per_kwh": 560.92
+    },
+    "ES": {
+      "country": "Spain",
+      "iso3": "ESP",
+      "year": 2025,
+      "gco2_per_kwh": 154.06
+    },
+    "EE": {
+      "country": "Estonia",
+      "iso3": "EST",
+      "year": 2025,
+      "gco2_per_kwh": 318.56
+    },
+    "ET": {
+      "country": "Ethiopia",
+      "iso3": "ETH",
+      "year": 2025,
+      "gco2_per_kwh": 23.45
+    },
+    "FI": {
+      "country": "Finland",
+      "iso3": "FIN",
+      "year": 2025,
+      "gco2_per_kwh": 58.75
+    },
+    "FJ": {
+      "country": "Fiji",
+      "iso3": "FJI",
+      "year": 2024,
+      "gco2_per_kwh": 271.1
+    },
+    "FK": {
+      "country": "Falkland Islands (Malvinas)",
+      "iso3": "FLK",
+      "year": 2023,
+      "gco2_per_kwh": 700.0
+    },
+    "FR": {
+      "country": "France",
+      "iso3": "FRA",
+      "year": 2025,
+      "gco2_per_kwh": 41.22
+    },
+    "FO": {
+      "country": "Faroe Islands",
+      "iso3": "FRO",
+      "year": 2023,
+      "gco2_per_kwh": 361.22
+    },
+    "GA": {
+      "country": "Gabon",
+      "iso3": "GAB",
+      "year": 2024,
+      "gco2_per_kwh": 524.16
+    },
+    "GB": {
+      "country": "United Kingdom",
+      "iso3": "GBR",
+      "year": 2025,
+      "gco2_per_kwh": 218.0
+    },
+    "GE": {
+      "country": "Georgia",
+      "iso3": "GEO",
+      "year": 2025,
+      "gco2_per_kwh": 141.75
+    },
+    "GH": {
+      "country": "Ghana",
+      "iso3": "GHA",
+      "year": 2024,
+      "gco2_per_kwh": 461.07
+    },
+    "GN": {
+      "country": "Guinea",
+      "iso3": "GIN",
+      "year": 2024,
+      "gco2_per_kwh": 178.94
+    },
+    "GP": {
+      "country": "Guadeloupe",
+      "iso3": "GLP",
+      "year": 2023,
+      "gco2_per_kwh": 481.63
+    },
+    "GM": {
+      "country": "Gambia",
+      "iso3": "GMB",
+      "year": 2024,
+      "gco2_per_kwh": 591.94
+    },
+    "GW": {
+      "country": "Guinea-Bissau",
+      "iso3": "GNB",
+      "year": 2024,
+      "gco2_per_kwh": 616.28
+    },
+    "GQ": {
+      "country": "Equatorial Guinea",
+      "iso3": "GNQ",
+      "year": 2024,
+      "gco2_per_kwh": 640.8
+    },
+    "GR": {
+      "country": "Greece",
+      "iso3": "GRC",
+      "year": 2025,
+      "gco2_per_kwh": 324.74
+    },
+    "GD": {
+      "country": "Grenada",
+      "iso3": "GRD",
+      "year": 2024,
+      "gco2_per_kwh": 632.0
+    },
+    "GL": {
+      "country": "Greenland",
+      "iso3": "GRL",
+      "year": 2024,
+      "gco2_per_kwh": 138.1
+    },
+    "GT": {
+      "country": "Guatemala",
+      "iso3": "GTM",
+      "year": 2024,
+      "gco2_per_kwh": 299.69
+    },
+    "GF": {
+      "country": "French Guiana",
+      "iso3": "GUF",
+      "year": 2023,
+      "gco2_per_kwh": 250.49
+    },
+    "GU": {
+      "country": "Guam",
+      "iso3": "GUM",
+      "year": 2024,
+      "gco2_per_kwh": 600.43
+    },
+    "GY": {
+      "country": "Guyana",
+      "iso3": "GUY",
+      "year": 2024,
+      "gco2_per_kwh": 628.45
+    },
+    "HK": {
+      "country": "Hong Kong (SAR of China)",
+      "iso3": "HKG",
+      "year": 2024,
+      "gco2_per_kwh": 672.88
+    },
+    "HN": {
+      "country": "Honduras",
+      "iso3": "HND",
+      "year": 2024,
+      "gco2_per_kwh": 322.16
+    },
+    "HR": {
+      "country": "Croatia",
+      "iso3": "HRV",
+      "year": 2025,
+      "gco2_per_kwh": 158.52
+    },
+    "HT": {
+      "country": "Haiti",
+      "iso3": "HTI",
+      "year": 2024,
+      "gco2_per_kwh": 431.94
+    },
+    "HU": {
+      "country": "Hungary",
+      "iso3": "HUN",
+      "year": 2025,
+      "gco2_per_kwh": 161.99
+    },
+    "ID": {
+      "country": "Indonesia",
+      "iso3": "IDN",
+      "year": 2025,
+      "gco2_per_kwh": 705.33
+    },
+    "IN": {
+      "country": "India",
+      "iso3": "IND",
+      "year": 2025,
+      "gco2_per_kwh": 665.68
+    },
+    "IE": {
+      "country": "Ireland",
+      "iso3": "IRL",
+      "year": 2025,
+      "gco2_per_kwh": 261.39
+    },
+    "IR": {
+      "country": "Iran",
+      "iso3": "IRN",
+      "year": 2025,
+      "gco2_per_kwh": 655.57
+    },
+    "IQ": {
+      "country": "Iraq",
+      "iso3": "IRQ",
+      "year": 2024,
+      "gco2_per_kwh": 682.33
+    },
+    "IS": {
+      "country": "Iceland",
+      "iso3": "ISL",
+      "year": 2025,
+      "gco2_per_kwh": 27.76
+    },
+    "IL": {
+      "country": "Israel",
+      "iso3": "ISR",
+      "year": 2025,
+      "gco2_per_kwh": 492.85
+    },
+    "IT": {
+      "country": "Italy",
+      "iso3": "ITA",
+      "year": 2025,
+      "gco2_per_kwh": 284.95
+    },
+    "JM": {
+      "country": "Jamaica",
+      "iso3": "JAM",
+      "year": 2024,
+      "gco2_per_kwh": 549.52
+    },
+    "JO": {
+      "country": "Jordan",
+      "iso3": "JOR",
+      "year": 2024,
+      "gco2_per_kwh": 489.94
+    },
+    "JP": {
+      "country": "Japan",
+      "iso3": "JPN",
+      "year": 2025,
+      "gco2_per_kwh": 473.74
+    },
+    "KZ": {
+      "country": "Kazakhstan",
+      "iso3": "KAZ",
+      "year": 2025,
+      "gco2_per_kwh": 811.6
+    },
+    "KE": {
+      "country": "Kenya",
+      "iso3": "KEN",
+      "year": 2025,
+      "gco2_per_kwh": 91.94
+    },
+    "KG": {
+      "country": "Kyrgyzstan",
+      "iso3": "KGZ",
+      "year": 2025,
+      "gco2_per_kwh": 79.67
+    },
+    "KH": {
+      "country": "Cambodia",
+      "iso3": "KHM",
+      "year": 2025,
+      "gco2_per_kwh": 498.76
+    },
+    "KI": {
+      "country": "Kiribati",
+      "iso3": "KIR",
+      "year": 2024,
+      "gco2_per_kwh": 476.19
+    },
+    "KN": {
+      "country": "Saint Kitts and Nevis",
+      "iso3": "KNA",
+      "year": 2024,
+      "gco2_per_kwh": 615.04
+    },
+    "KR": {
+      "country": "South Korea",
+      "iso3": "KOR",
+      "year": 2025,
+      "gco2_per_kwh": 417.66
+    },
+    "KW": {
+      "country": "Kuwait",
+      "iso3": "KWT",
+      "year": 2025,
+      "gco2_per_kwh": 634.5
+    },
+    "LA": {
+      "country": "Lao PDR",
+      "iso3": "LAO",
+      "year": 2024,
+      "gco2_per_kwh": 232.09
+    },
+    "LB": {
+      "country": "Lebanon",
+      "iso3": "LBN",
+      "year": 2024,
+      "gco2_per_kwh": 391.2
+    },
+    "LR": {
+      "country": "Liberia",
+      "iso3": "LBR",
+      "year": 2024,
+      "gco2_per_kwh": 305.08
+    },
+    "LY": {
+      "country": "Libya",
+      "iso3": "LBY",
+      "year": 2024,
+      "gco2_per_kwh": 806.44
+    },
+    "LC": {
+      "country": "Saint Lucia",
+      "iso3": "LCA",
+      "year": 2024,
+      "gco2_per_kwh": 645.73
+    },
+    "LK": {
+      "country": "Sri Lanka",
+      "iso3": "LKA",
+      "year": 2025,
+      "gco2_per_kwh": 352.18
+    },
+    "LS": {
+      "country": "Lesotho",
+      "iso3": "LSO",
+      "year": 2024,
+      "gco2_per_kwh": 53.57
+    },
+    "LT": {
+      "country": "Lithuania",
+      "iso3": "LTU",
+      "year": 2025,
+      "gco2_per_kwh": 138.14
+    },
+    "LU": {
+      "country": "Luxembourg",
+      "iso3": "LUX",
+      "year": 2025,
+      "gco2_per_kwh": 111.17
+    },
+    "LV": {
+      "country": "Latvia",
+      "iso3": "LVA",
+      "year": 2025,
+      "gco2_per_kwh": 134.9
+    },
+    "MO": {
+      "country": "Macao (SAR of China)",
+      "iso3": "MAC",
+      "year": 2024,
+      "gco2_per_kwh": 470.21
+    },
+    "MA": {
+      "country": "Morocco",
+      "iso3": "MAR",
+      "year": 2025,
+      "gco2_per_kwh": 576.97
+    },
+    "MD": {
+      "country": "Moldova",
+      "iso3": "MDA",
+      "year": 2025,
+      "gco2_per_kwh": 455.47
+    },
+    "MG": {
+      "country": "Madagascar",
+      "iso3": "MDG",
+      "year": 2024,
+      "gco2_per_kwh": 393.73
+    },
+    "MV": {
+      "country": "Maldives",
+      "iso3": "MDV",
+      "year": 2024,
+      "gco2_per_kwh": 589.89
+    },
+    "MX": {
+      "country": "Mexico",
+      "iso3": "MEX",
+      "year": 2025,
+      "gco2_per_kwh": 481.44
+    },
+    "MK": {
+      "country": "North Macedonia",
+      "iso3": "MKD",
+      "year": 2025,
+      "gco2_per_kwh": 467.33
+    },
+    "ML": {
+      "country": "Mali",
+      "iso3": "MLI",
+      "year": 2024,
+      "gco2_per_kwh": 533.62
+    },
+    "MT": {
+      "country": "Malta",
+      "iso3": "MLT",
+      "year": 2025,
+      "gco2_per_kwh": 483.39
+    },
+    "MM": {
+      "country": "Myanmar",
+      "iso3": "MMR",
+      "year": 2024,
+      "gco2_per_kwh": 479.82
+    },
+    "ME": {
+      "country": "Montenegro",
+      "iso3": "MNE",
+      "year": 2025,
+      "gco2_per_kwh": 274.9
+    },
+    "MN": {
+      "country": "Mongolia",
+      "iso3": "MNG",
+      "year": 2025,
+      "gco2_per_kwh": 798.19
+    },
+    "MZ": {
+      "country": "Mozambique",
+      "iso3": "MOZ",
+      "year": 2024,
+      "gco2_per_kwh": 128.04
+    },
+    "MR": {
+      "country": "Mauritania",
+      "iso3": "MRT",
+      "year": 2024,
+      "gco2_per_kwh": 497.44
+    },
+    "MS": {
+      "country": "Montserrat",
+      "iso3": "MSR",
+      "year": 2024,
+      "gco2_per_kwh": 583.33
+    },
+    "MQ": {
+      "country": "Martinique",
+      "iso3": "MTQ",
+      "year": 2023,
+      "gco2_per_kwh": 513.86
+    },
+    "MU": {
+      "country": "Mauritius",
+      "iso3": "MUS",
+      "year": 2024,
+      "gco2_per_kwh": 629.81
+    },
+    "MW": {
+      "country": "Malawi",
+      "iso3": "MWI",
+      "year": 2024,
+      "gco2_per_kwh": 55.91
+    },
+    "MY": {
+      "country": "Malaysia",
+      "iso3": "MYS",
+      "year": 2025,
+      "gco2_per_kwh": 601.31
+    },
+    "NA": {
+      "country": "Namibia",
+      "iso3": "NAM",
+      "year": 2024,
+      "gco2_per_kwh": 51.57
+    },
+    "NC": {
+      "country": "New Caledonia",
+      "iso3": "NCL",
+      "year": 2024,
+      "gco2_per_kwh": 556.89
+    },
+    "NE": {
+      "country": "Niger",
+      "iso3": "NER",
+      "year": 2024,
+      "gco2_per_kwh": 602.82
+    },
+    "NG": {
+      "country": "Nigeria",
+      "iso3": "NGA",
+      "year": 2025,
+      "gco2_per_kwh": 424.75
+    },
+    "NI": {
+      "country": "Nicaragua",
+      "iso3": "NIC",
+      "year": 2024,
+      "gco2_per_kwh": 295.21
+    },
+    "NL": {
+      "country": "Netherlands",
+      "iso3": "NLD",
+      "year": 2025,
+      "gco2_per_kwh": 253.65
+    },
+    "NO": {
+      "country": "Norway",
+      "iso3": "NOR",
+      "year": 2025,
+      "gco2_per_kwh": 28.07
+    },
+    "NP": {
+      "country": "Nepal",
+      "iso3": "NPL",
+      "year": 2024,
+      "gco2_per_kwh": 24.44
+    },
+    "NR": {
+      "country": "Nauru",
+      "iso3": "NRU",
+      "year": 2024,
+      "gco2_per_kwh": 509.43
+    },
+    "NZ": {
+      "country": "New Zealand",
+      "iso3": "NZL",
+      "year": 2025,
+      "gco2_per_kwh": 96.18
+    },
+    "OM": {
+      "country": "Oman",
+      "iso3": "OMN",
+      "year": 2025,
+      "gco2_per_kwh": 506.08
+    },
+    "PK": {
+      "country": "Pakistan",
+      "iso3": "PAK",
+      "year": 2025,
+      "gco2_per_kwh": 308.77
+    },
+    "PA": {
+      "country": "Panama",
+      "iso3": "PAN",
+      "year": 2024,
+      "gco2_per_kwh": 216.54
+    },
+    "PE": {
+      "country": "Peru",
+      "iso3": "PER",
+      "year": 2025,
+      "gco2_per_kwh": 235.44
+    },
+    "PH": {
+      "country": "The Philippines",
+      "iso3": "PHL",
+      "year": 2025,
+      "gco2_per_kwh": 569.15
+    },
+    "PG": {
+      "country": "Papua New Guinea",
+      "iso3": "PNG",
+      "year": 2024,
+      "gco2_per_kwh": 512.48
+    },
+    "PL": {
+      "country": "Poland",
+      "iso3": "POL",
+      "year": 2025,
+      "gco2_per_kwh": 590.81
+    },
+    "PR": {
+      "country": "Puerto Rico",
+      "iso3": "PRI",
+      "year": 2025,
+      "gco2_per_kwh": 641.71
+    },
+    "KP": {
+      "country": "North Korea",
+      "iso3": "PRK",
+      "year": 2024,
+      "gco2_per_kwh": 340.62
+    },
+    "PT": {
+      "country": "Portugal",
+      "iso3": "PRT",
+      "year": 2025,
+      "gco2_per_kwh": 127.8
+    },
+    "PY": {
+      "country": "Paraguay",
+      "iso3": "PRY",
+      "year": 2025,
+      "gco2_per_kwh": 24.8
+    },
+    "PS": {
+      "country": "Palestine (State of)",
+      "iso3": "PSE",
+      "year": 2024,
+      "gco2_per_kwh": 395.44
+    },
+    "PF": {
+      "country": "French Polynesia",
+      "iso3": "PYF",
+      "year": 2024,
+      "gco2_per_kwh": 409.21
+    },
+    "QA": {
+      "country": "Qatar",
+      "iso3": "QAT",
+      "year": 2024,
+      "gco2_per_kwh": 581.7
+    },
+    "RE": {
+      "country": "Reunion",
+      "iso3": "REU",
+      "year": 2023,
+      "gco2_per_kwh": 389.1
+    },
+    "RO": {
+      "country": "Romania",
+      "iso3": "ROU",
+      "year": 2025,
+      "gco2_per_kwh": 259.18
+    },
+    "RU": {
+      "country": "Russia",
+      "iso3": "RUS",
+      "year": 2025,
+      "gco2_per_kwh": 446.88
+    },
+    "RW": {
+      "country": "Rwanda",
+      "iso3": "RWA",
+      "year": 2024,
+      "gco2_per_kwh": 361.95
+    },
+    "SA": {
+      "country": "Saudi Arabia",
+      "iso3": "SAU",
+      "year": 2025,
+      "gco2_per_kwh": 675.56
+    },
+    "SD": {
+      "country": "Sudan",
+      "iso3": "SDN",
+      "year": 2024,
+      "gco2_per_kwh": 152.4
+    },
+    "SN": {
+      "country": "Senegal",
+      "iso3": "SEN",
+      "year": 2024,
+      "gco2_per_kwh": 506.91
+    },
+    "SG": {
+      "country": "Singapore",
+      "iso3": "SGP",
+      "year": 2025,
+      "gco2_per_kwh": 496.96
+    },
+    "SB": {
+      "country": "Solomon Islands",
+      "iso3": "SLB",
+      "year": 2024,
+      "gco2_per_kwh": 573.91
+    },
+    "SL": {
+      "country": "Sierra Leone",
+      "iso3": "SLE",
+      "year": 2024,
+      "gco2_per_kwh": 54.61
+    },
+    "SV": {
+      "country": "El Salvador",
+      "iso3": "SLV",
+      "year": 2025,
+      "gco2_per_kwh": 95.14
+    },
+    "SO": {
+      "country": "Somalia",
+      "iso3": "SOM",
+      "year": 2024,
+      "gco2_per_kwh": 415.63
+    },
+    "PM": {
+      "country": "Saint Pierre and Miquelon",
+      "iso3": "SPM",
+      "year": 2023,
+      "gco2_per_kwh": 660.0
+    },
+    "RS": {
+      "country": "Serbia",
+      "iso3": "SRB",
+      "year": 2025,
+      "gco2_per_kwh": 693.36
+    },
+    "SS": {
+      "country": "South Sudan",
+      "iso3": "SSD",
+      "year": 2024,
+      "gco2_per_kwh": 611.76
+    },
+    "ST": {
+      "country": "Sao Tome and Principe",
+      "iso3": "STP",
+      "year": 2023,
+      "gco2_per_kwh": 569.89
+    },
+    "SR": {
+      "country": "Suriname",
+      "iso3": "SUR",
+      "year": 2024,
+      "gco2_per_kwh": 321.53
+    },
+    "SK": {
+      "country": "Slovakia",
+      "iso3": "SVK",
+      "year": 2025,
+      "gco2_per_kwh": 95.28
+    },
+    "SI": {
+      "country": "Slovenia",
+      "iso3": "SVN",
+      "year": 2025,
+      "gco2_per_kwh": 182.94
+    },
+    "SE": {
+      "country": "Sweden",
+      "iso3": "SWE",
+      "year": 2025,
+      "gco2_per_kwh": 35.58
+    },
+    "SZ": {
+      "country": "Eswatini",
+      "iso3": "SWZ",
+      "year": 2024,
+      "gco2_per_kwh": 118.78
+    },
+    "SC": {
+      "country": "Seychelles",
+      "iso3": "SYC",
+      "year": 2024,
+      "gco2_per_kwh": 616.2
+    },
+    "SY": {
+      "country": "Syria",
+      "iso3": "SYR",
+      "year": 2024,
+      "gco2_per_kwh": 657.01
+    },
+    "TC": {
+      "country": "Turks and Caicos Islands",
+      "iso3": "TCA",
+      "year": 2024,
+      "gco2_per_kwh": 642.86
+    },
+    "TD": {
+      "country": "Chad",
+      "iso3": "TCD",
+      "year": 2024,
+      "gco2_per_kwh": 542.53
+    },
+    "TG": {
+      "country": "Togo",
+      "iso3": "TGO",
+      "year": 2024,
+      "gco2_per_kwh": 352.06
+    },
+    "TH": {
+      "country": "Thailand",
+      "iso3": "THA",
+      "year": 2025,
+      "gco2_per_kwh": 525.88
+    },
+    "TJ": {
+      "country": "Tajikistan",
+      "iso3": "TJK",
+      "year": 2025,
+      "gco2_per_kwh": 72.61
+    },
+    "TM": {
+      "country": "Turkmenistan",
+      "iso3": "TKM",
+      "year": 2024,
+      "gco2_per_kwh": 1305.63
+    },
+    "TO": {
+      "country": "Tonga",
+      "iso3": "TON",
+      "year": 2024,
+      "gco2_per_kwh": 500.0
+    },
+    "TT": {
+      "country": "Trinidad and Tobago",
+      "iso3": "TTO",
+      "year": 2024,
+      "gco2_per_kwh": 679.33
+    },
+    "TN": {
+      "country": "Tunisia",
+      "iso3": "TUN",
+      "year": 2025,
+      "gco2_per_kwh": 544.51
+    },
+    "TR": {
+      "country": "T\u00fcrkiye",
+      "iso3": "TUR",
+      "year": 2025,
+      "gco2_per_kwh": 475.78
+    },
+    "TW": {
+      "country": "Taiwan (China)",
+      "iso3": "TWN",
+      "year": 2025,
+      "gco2_per_kwh": 633.58
+    },
+    "TZ": {
+      "country": "Tanzania (the United Republic of)",
+      "iso3": "TZA",
+      "year": 2024,
+      "gco2_per_kwh": 326.38
+    },
+    "UG": {
+      "country": "Uganda",
+      "iso3": "UGA",
+      "year": 2024,
+      "gco2_per_kwh": 58.18
+    },
+    "UA": {
+      "country": "Ukraine",
+      "iso3": "UKR",
+      "year": 2022,
+      "gco2_per_kwh": 250.53
+    },
+    "UY": {
+      "country": "Uruguay",
+      "iso3": "URY",
+      "year": 2025,
+      "gco2_per_kwh": 79.81
+    },
+    "US": {
+      "country": "United States",
+      "iso3": "USA",
+      "year": 2025,
+      "gco2_per_kwh": 384.4
+    },
+    "UZ": {
+      "country": "Uzbekistan",
+      "iso3": "UZB",
+      "year": 2025,
+      "gco2_per_kwh": 996.53
+    },
+    "VC": {
+      "country": "Saint Vincent and the Grenadines",
+      "iso3": "VCT",
+      "year": 2024,
+      "gco2_per_kwh": 537.04
+    },
+    "VE": {
+      "country": "Venezuela",
+      "iso3": "VEN",
+      "year": 2024,
+      "gco2_per_kwh": 85.91
+    },
+    "VG": {
+      "country": "Virgin Islands (British)",
+      "iso3": "VGB",
+      "year": 2023,
+      "gco2_per_kwh": 647.4
+    },
+    "VI": {
+      "country": "Virgin Islands (U.S.)",
+      "iso3": "VIR",
+      "year": 2023,
+      "gco2_per_kwh": 641.59
+    },
+    "VN": {
+      "country": "Viet Nam",
+      "iso3": "VNM",
+      "year": 2025,
+      "gco2_per_kwh": 458.94
+    },
+    "VU": {
+      "country": "Vanuatu",
+      "iso3": "VUT",
+      "year": 2023,
+      "gco2_per_kwh": 506.33
+    },
+    "WS": {
+      "country": "Samoa",
+      "iso3": "WSM",
+      "year": 2024,
+      "gco2_per_kwh": 400.0
+    },
+    "XK": {
+      "country": "Kosovo",
+      "iso3": "XKX",
+      "year": 2025,
+      "gco2_per_kwh": 903.37
+    },
+    "YE": {
+      "country": "Yemen",
+      "iso3": "YEM",
+      "year": 2024,
+      "gco2_per_kwh": 551.24
+    },
+    "ZA": {
+      "country": "South Africa",
+      "iso3": "ZAF",
+      "year": 2025,
+      "gco2_per_kwh": 698.91
+    },
+    "ZM": {
+      "country": "Zambia",
+      "iso3": "ZMB",
+      "year": 2024,
+      "gco2_per_kwh": 125.28
+    },
+    "ZW": {
+      "country": "Zimbabwe",
+      "iso3": "ZWE",
+      "year": 2024,
+      "gco2_per_kwh": 370.96
+    }
+  }
+}

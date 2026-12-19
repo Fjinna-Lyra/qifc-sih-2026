@@ -22,9 +22,18 @@ from core.qiea_optimizer import get_quantum_optimizer
 from core.nsga2_optimizer import get_nsga2_optimizer
 from core.qpso_optimizer import get_qpso_optimizer
 from core.hybrid_optimizer import get_hybrid_optimizer
-from core.carbon_economics import build_crossover_chart, compute_voyage_fuel_economics
+from core.carbon_economics import (
+    CARBON_PRICING_PRESETS,
+    build_crossover_chart,
+    compute_voyage_fuel_economics,
+)
 from core.ports_data import GLOBAL_PORTS, PORTS_BY_UNLOCODE, haversine_nm
-from core.map_renderer import build_map, extract_unlocode_from_tooltip
+from core.map_renderer import (
+    build_base_map,
+    build_map_layers,
+    compute_route_view,
+    extract_unlocode_from_tooltip,
+)
 from core.sea_router import (
     clear_optimization_history,
     RouteUnavailableError,
@@ -54,13 +63,6 @@ def handle_map_click(map_data, ports_by_code, filtered_codes) -> bool:
     """
     if not map_data:
         return False
-
-    # Persist current pan/zoom so the map never jumps back on rerun
-    if map_data.get("center"):
-        c = map_data["center"]
-        st.session_state["map_center"] = [c["lat"], c["lng"]]
-    if map_data.get("zoom") is not None:
-        st.session_state["map_zoom"] = int(map_data["zoom"])
 
     tooltip = map_data.get("last_object_clicked_tooltip")
     clicked_pt = map_data.get("last_object_clicked")
@@ -147,10 +149,6 @@ def render_optimizer_tab():
         st.session_state["origin_unlocode"] = "CNSHA"
     if "dest_unlocode" not in st.session_state:
         st.session_state["dest_unlocode"] = "NLRTM"
-    if "map_center" not in st.session_state:
-        st.session_state["map_center"] = [20.0, 15.0]
-    if "map_zoom" not in st.session_state:
-        st.session_state["map_zoom"] = 2
 
     def _toggle_map_callback():
         next_state = not st.session_state.get("st_opt_show_map", False)
@@ -234,14 +232,18 @@ def render_optimizer_tab():
             key="st_opt_algo"
         )
 
-        # Carbon Tax Toggle + Slider + Number Box
+        # Carbon Tax Toggle + Preset + Slider + Number Box
         carbon_tax_on = st.checkbox("Carbon tax ($/t CO2)", value=False, key="st_opt_carbon_on")
         if carbon_tax_on:
+            preset_labels = ["Custom"] + [p["label"] for p in CARBON_PRICING_PRESETS if p["usd_per_ton_co2"] > 0]
+            preset_map = {p["label"]: float(p["usd_per_ton_co2"]) for p in CARBON_PRICING_PRESETS if p["usd_per_ton_co2"] > 0}
+            preset_choice = st.selectbox("Carbon Pricing Benchmark:", preset_labels, index=0, key="st_opt_tax_preset")
+            default_slider = preset_map.get(preset_choice, 85.0)
             ct1, ct2 = st.columns([2, 1])
             with ct1:
-                tax_slider = st.slider("Tax ($/t CO2):", 0.0, 400.0, 85.0, step=5.0, key="st_opt_tax_slider")
+                tax_slider = st.slider("Tax ($/t CO2):", 0.0, 400.0, default_slider, step=5.0, key="st_opt_tax_slider")
             with ct2:
-                carbon_tax_val = st.number_input("Exact $/t:", min_value=0.0, max_value=2000.0, value=float(tax_slider), step=5.0, key="st_opt_tax_num")
+                carbon_tax_val = st.number_input("Exact $/t:", min_value=0.0, max_value=2000.0, value=float(preset_map[preset_choice] if preset_choice != "Custom" else tax_slider), step=5.0, key="st_opt_tax_num")
         else:
             carbon_tax_val = 0.0
         st.session_state["shared_carbon_tax"] = float(carbon_tax_val)
@@ -322,22 +324,26 @@ def render_optimizer_tab():
         st.caption("Tap a port to set origin, tap another to set destination.")
 
         fit_once = bool(st.session_state.pop("fit_route_once", False))
-        fmap = build_map(
+        route_coords = sea_res["geojson"]["geometry"]["coordinates"] if sea_res else None
+        target_center, target_zoom = compute_route_view(route_coords) if fit_once else (None, None)
+
+        base_map = build_base_map()
+        layers_fg = build_map_layers(
             ports=filtered_ports,
             origin_unlocode=origin_code,
             dest_unlocode=dest_code,
-            sea_route_coords=sea_res["geojson"]["geometry"]["coordinates"] if sea_res else None,
-            center=st.session_state.get("map_center", [20.0, 15.0]),
-            zoom=st.session_state.get("map_zoom", 2),
-            fit_route_bounds=fit_once,
+            sea_route_coords=route_coords,
         )
 
         map_data = st_folium(
-            fmap,
+            base_map,
             width=None,
             height=540,
             key="seaport_folium_map",
-            returned_objects=["last_object_clicked_tooltip", "last_object_clicked", "center", "zoom"],
+            center=target_center,
+            zoom=target_zoom,
+            feature_group_to_add=layers_fg,
+            returned_objects=["last_object_clicked_tooltip", "last_object_clicked"],
         )
 
         if handle_map_click(map_data, PORTS_BY_UNLOCODE, filtered_codes):
@@ -390,17 +396,23 @@ def render_optimizer_tab():
         algorithm=algo_key,
     )
 
-    if algo_key == "HYBRID":
-        optimizer = get_hybrid_optimizer()
-    elif algo_key == "QPSO":
-        optimizer = get_qpso_optimizer()
-    elif algo_key == "QIEA":
-        optimizer = get_quantum_optimizer()
+    opt_cache_key = req.model_dump_json()
+    if run_btn or st.session_state.get("st_opt_cached_key") != opt_cache_key:
+        if algo_key == "HYBRID":
+            optimizer = get_hybrid_optimizer()
+        elif algo_key == "QPSO":
+            optimizer = get_qpso_optimizer()
+        elif algo_key == "QIEA":
+            optimizer = get_quantum_optimizer()
+        else:
+            optimizer = get_nsga2_optimizer()
+
+        with st.spinner("Executing Multi-Objective Optimization..."):
+            res = optimizer.optimize(req)
+        st.session_state["st_opt_cached_key"] = opt_cache_key
+        st.session_state["st_opt_cached_res"] = res
     else:
-        optimizer = get_nsga2_optimizer()
-        
-    with st.spinner("Executing Multi-Objective Optimization..."):
-        res = optimizer.optimize(req)
+        res = st.session_state["st_opt_cached_res"]
 
     # Save run to persistent SQLite optimization history (deduped per parameter signature unless button clicked)
     best_cost = min(s.total_cost_usd for s in res.pareto_front) if res.pareto_front else 0.0

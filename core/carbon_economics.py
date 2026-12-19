@@ -6,18 +6,36 @@ from core.maritime_models.FUEL_PROPERTIES, and computes carbon-tax crossover poi
 
 from typing import Any, Dict, List, Optional
 
-from core.maritime_models import FUEL_PROPERTIES
+from core.maritime_models import (
+    FUEL_BENCHMARKS_DATA,
+    FUEL_PROPERTIES,
+    _load_json_data,
+)
 
-# Emission accounting scope for each fuel in FUEL_PROPERTIES:
-# - Well-to-Wake (WtW): emission_factor_mj (kg CO2-eq / MJ) * lhv_mj_per_kg (MJ / kg)
-# - Tank-to-Wake (TtW): emission_factor_ton (t CO2 / t fuel)
+CARBON_PRICING_DATA = _load_json_data("carbon_pricing_benchmarks.json")
+CARBON_PRICING_PRESETS: List[Dict[str, Any]] = CARBON_PRICING_DATA.get("presets", [])
+EU_ETS_PHASE_IN: Dict[str, float] = CARBON_PRICING_DATA.get(
+    "eu_ets_maritime_phase_in", {"2024": 0.40, "2025": 0.70, "2026": 1.00}
+)
+
+_BENCH_FUELS = FUEL_BENCHMARKS_DATA.get("fuels", {})
+
+# Emission accounting scope for each fuel in FUEL_PROPERTIES + FuelEU / Ship & Bunker benchmarks:
+# - Well-to-Wake (WtW): wtw_kg_co2_per_mj (kg CO2-eq / MJ) * lhv_mj_per_kg (MJ / kg)
+# - Tank-to-Wake (TtW): ttw_t_co2_per_ton (t CO2 / t fuel, IMO MEPC)
 FUEL_ECONOMICS_CONFIG: Dict[str, Dict[str, Any]] = {
     k: {
         "name": v["name"],
-        "price_per_ton_usd": v["cost_per_ton"],        # Existing model value (source needed for live bunker feed)
-        "lhv_mj_per_kg": v["lhv_mj_per_kg"],           # Thermodynamic LHV (MJ/kg)
-        "wtw_kg_co2_per_mj": v["emission_factor_mj"],  # Well-to-Wake (kg CO2-eq / MJ)
-        "ttw_t_co2_per_ton": v["emission_factor_ton"], # Tank-to-Wake (t CO2 / t fuel, IMO MEPC)
+        "price_per_ton_usd": _BENCH_FUELS.get(k, {}).get("price_usd_per_ton", {}).get("base", v["cost_per_ton"]),
+        "price_band_usd": _BENCH_FUELS.get(k, {}).get(
+            "price_usd_per_ton",
+            {"low": v["cost_per_ton"], "base": v["cost_per_ton"], "high": v["cost_per_ton"]},
+        ),
+        "lhv_mj_per_kg": _BENCH_FUELS.get(k, {}).get("lhv_mj_per_kg", v["lhv_mj_per_kg"]),
+        "wtw_kg_co2_per_mj": _BENCH_FUELS.get(k, {}).get("wtw_kg_co2e_per_mj", v["emission_factor_mj"]),
+        "wtt_g_co2e_per_mj": _BENCH_FUELS.get(k, {}).get("wtt_g_co2e_per_mj", 0.0),
+        "ttw_g_co2e_per_mj": _BENCH_FUELS.get(k, {}).get("ttw_g_co2e_per_mj", 0.0),
+        "ttw_t_co2_per_ton": _BENCH_FUELS.get(k, {}).get("ttw_t_co2_per_ton", v["emission_factor_ton"]),
         "emission_scope": "Well-to-Wake (WtW)",
     }
     for k, v in FUEL_PROPERTIES.items()
@@ -71,6 +89,7 @@ def compute_voyage_fuel_economics(
     speed_knots: float = 14.0,
     weather_factor: float = 1.08,
     carbon_tax_per_ton: float = 0.0,
+    price_scenario: str = "base",
 ) -> List[Dict[str, Any]]:
     """
     Computes energy-equivalent fuel mass, emissions (WtW), base cost, cost at current tax,
@@ -83,14 +102,16 @@ def compute_voyage_fuel_economics(
     rows: List[Dict[str, Any]] = []
     conv_base_cost = None
     conv_co2 = None
+    scen_key = price_scenario if price_scenario in ("low", "base", "high") else "base"
 
     # First pass for HFO baseline
     for fuel_key in ["HFO", "LNG", "Methanol", "Ammonia", "Hydrogen"]:
         cfg = FUEL_ECONOMICS_CONFIG[fuel_key]
+        unit_price = cfg.get("price_band_usd", {}).get(scen_key, cfg["price_per_ton_usd"])
         fuel_tons = base_hfo_tons * (hfo_lhv / cfg["lhv_mj_per_kg"])
         energy_mj = fuel_tons * 1000.0 * cfg["lhv_mj_per_kg"]
         co2_tons = (energy_mj * cfg["wtw_kg_co2_per_mj"]) / 1000.0
-        base_cost = fuel_tons * cfg["price_per_ton_usd"]
+        base_cost = fuel_tons * unit_price
         cur_total = total_cost(base_cost, 0.0, co2_tons, carbon_tax_per_ton)
 
         if fuel_key == "HFO":

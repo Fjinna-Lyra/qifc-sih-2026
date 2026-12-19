@@ -19,7 +19,8 @@ from core.maritime_models import (
     MARITIME_ROUTES, 
     CANDIDATE_VESSELS, 
     calculate_cii_reference, 
-    evaluate_cii_rating
+    evaluate_cii_rating,
+    get_grid_carbon_intensity,
 )
 from core.ports_data import PORTS_BY_UNLOCODE, haversine_nm
 from streamlit_app.map_selector import apply_pending_map_state, render_port_map_picker
@@ -105,12 +106,17 @@ def render_scenarios_tab():
         op = PORTS_BY_UNLOCODE.get(o_code) if o_code else None
         dp = PORTS_BY_UNLOCODE.get(d_code) if d_code else None
         dist_val = sea_res["distance_nm"] if sea_res else (haversine_nm(op["lat"], op["lng"], dp["lat"], dp["lng"]) if op and dp else 2450.0)
+        grid_g_kwh = (
+            (get_grid_carbon_intensity(op.get("country")) + get_grid_carbon_intensity(dp.get("country"))) / 2.0
+            if op and dp
+            else get_grid_carbon_intensity(op.get("country") if op else None)
+        )
         route_info = {
             "name": f"{op['name']} -> {dp['name']}" if op and dp else "Custom Map Route",
             "distance_nm": max(50.0, float(dist_val)),
             "avg_weather_factor": 1.08,
             "shore_power_avail_origin": include_shore_power,
-            "grid_carbon_intensity_g_kwh": 280.0,
+            "grid_carbon_intensity_g_kwh": round(grid_g_kwh, 1),
         }
     else:
         route_info = MARITIME_ROUTES["R-01" if route_choice == "CUSTOM_MAP" else route_choice]

@@ -1,0 +1,44 @@
+{
+  "sources": {
+    "eu_ets_phase_in": "EU ETS Directive Maritime Scope (climate.ec.europa.eu)",
+    "regional_ets": "ICAP Allowance Price Explorer (2024-01-01 to 2026-12-18 CSV)",
+    "imo_scenarios": "IMO Net-Zero Framework / Mid-Term GHG Levy Benchmarks"
+  },
+  "eu_ets_maritime_phase_in": {
+    "2024": 0.40,
+    "2025": 0.70,
+    "2026": 1.00
+  },
+  "presets": [
+    {
+      "id": "none",
+      "label": "No Carbon Price ($0/t)",
+      "usd_per_ton_co2": 0.0,
+      "description": "Baseline without carbon pricing"
+    },
+    {
+      "id": "eu_ets_2025",
+      "label": "EU ETS 2025 Effective (~$60/t)",
+      "usd_per_ton_co2": 60.0,
+      "description": "~$85/t EUA price at 70% maritime surrender obligation"
+    },
+    {
+      "id": "eu_ets_2026",
+      "label": "EU ETS 2026 Full (~$85/t)",
+      "usd_per_ton_co2": 85.0,
+      "description": "100% maritime surrender obligation at ~$85/t CO2"
+    },
+    {
+      "id": "imo_levy_mid",
+      "label": "IMO Mid-Term Levy ($100/t)",
+      "usd_per_ton_co2": 100.0,
+      "description": "Indicative IMO mid-term global GHG levy benchmark"
+    },
+    {
+      "id": "high_ambition",
+      "label": "High Ambition 2030 ($200/t)",
+      "usd_per_ton_co2": 200.0,
+      "description": "Accelerated net-zero compliance scenario"
+    }
+  ]
+}

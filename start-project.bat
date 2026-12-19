@@ -6,11 +6,10 @@ REM    Backend API (FastAPI)      http://localhost:8000   (docs: /docs)
 REM    Main frontend              http://localhost:5174   <- opens in browser
 REM                               (pre-built copy also at http://localhost:8000,
 REM                                used automatically if Node/Vite can't run)
-REM    Classic React frontend     http://localhost:5173
 REM    Streamlit console          http://localhost:8501
 REM
 REM  First run sets up .venv (Python 3.12) and the npm packages: a few minutes.
-REM  To stop everything: close the four "QIFC" windows.
+REM  To stop everything: close the three "QIFC" windows.
 REM ==========================================================================
 setlocal EnableExtensions
 title QIFC - project launcher
@@ -37,7 +36,7 @@ if %errorlevel%==0 (
 )
 :py_ok
 
-REM ---------- 2. Node packages for both frontends ----------
+REM ---------- 2. Node packages for main frontend ----------
 REM Without Node the backend still serves the pre-built main frontend at :8000.
 set "NONODE="
 set "UI=http://localhost:5174"
@@ -48,23 +47,15 @@ if not exist "%ROOT%frontend-v2\node_modules\vite\dist" (
   call npm install --no-audit --no-fund || (popd & goto :fail_npm)
   popd
 )
-REM Classic frontend: "npm ci" installs the exact versions from package-lock.json.
-if not exist "%ROOT%frontend\node_modules\vite\dist\node\cli.js" (
-  echo   [setup] Installing packages: classic frontend ^(npm ci^) ...
-  pushd "%ROOT%frontend"
-  call npm ci --no-audit --no-fund || (popd & goto :fail_npm)
-  popd
-)
 goto :node_done
 
 :no_node
 echo   [info]  Node.js not found: the main frontend will be served by the backend at :8000.
-echo           ^(The classic frontend on :5173 needs Node and is skipped.^)
 set "NONODE=1"
 set "UI=http://localhost:8000"
 :node_done
 
-REM ---------- 3. Start the four services (skips any already running) ----------
+REM ---------- 3. Start the three services (skips any already running) ----------
 curl -s -o nul http://127.0.0.1:8000/health
 if errorlevel 1 (
   echo   [start] Backend API         :8000
@@ -77,12 +68,6 @@ if errorlevel 1 (
   echo   [start] Main frontend       :5174
   start "QIFC frontend :5174" /d "%ROOT%frontend-v2" cmd /k "npm run dev"
 ) else (echo   [ok]    Main frontend already running)
-
-curl -s -o nul http://127.0.0.1:5173
-if errorlevel 1 (
-  echo   [start] Classic frontend    :5173
-  start "QIFC classic :5173" /d "%ROOT%frontend" cmd /k "npm run dev"
-) else (echo   [ok]    Classic frontend already running)
 :skip_vite
 
 curl -s -o nul http://127.0.0.1:8501
@@ -112,11 +97,10 @@ start "" %UI%
 echo.
 echo   Ready:
 echo     Main frontend        %UI%   (opened)
-if not defined NONODE echo     Classic frontend     http://localhost:5173
 echo     Streamlit console    http://localhost:8501
 echo     API + docs           http://localhost:8000/docs
 echo.
-echo   Close the four QIFC windows to stop everything.
+echo   Close the three QIFC windows to stop everything.
 timeout /t 8 >nul
 exit /b 0
 
