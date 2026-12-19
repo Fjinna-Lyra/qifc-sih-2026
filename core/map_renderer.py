@@ -34,32 +34,60 @@ def extract_unlocode_from_tooltip(tooltip: Optional[str]) -> Optional[str]:
     return m.group(1) if m else None
 
 
+def _wrap_lng(lng: float) -> float:
+    """Normalizes longitude to [-180.0, 180.0]."""
+    wrapped = ((float(lng) + 180.0) % 360.0) - 180.0
+    if wrapped == -180.0 and float(lng) > 0:
+        return 180.0
+    return wrapped
+
+
 def split_antimeridian(coords: Optional[List[List[float]]]) -> List[List[Tuple[float, float]]]:
-    """Splits [lng, lat] path into [(lat, lng), ...] segments without crossing the date line."""
+    """Splits [lng, lat] path into [(lat, lng), ...] segments, wrapping cleanly across +/-180."""
     if not coords or len(coords) < 2:
         return []
     segments: List[List[Tuple[float, float]]] = [[]]
-    for lng, lat in coords:
-        pt = (float(lat), float(lng))
+    for raw_lng, raw_lat in coords:
+        lat = float(raw_lat)
+        lng = _wrap_lng(float(raw_lng))
         cur = segments[-1]
-        if cur and abs(pt[1] - cur[-1][1]) > 180.0:
-            segments.append([pt])
-        else:
-            cur.append(pt)
+        if cur:
+            prev_lat, prev_lng = cur[-1]
+            diff = lng - prev_lng
+            if abs(diff) > 180.0:
+                # Crossed antimeridian: interpolate exact latitude at +/-180 edge
+                if diff > 180.0:
+                    # prev_lng near -180, lng near +180 (heading west)
+                    adj_lng = lng - 360.0
+                    t = (-180.0 - prev_lng) / (adj_lng - prev_lng) if adj_lng != prev_lng else 0.5
+                    lat_cross = prev_lat + t * (lat - prev_lat)
+                    cur.append((lat_cross, -180.0))
+                    segments.append([(lat_cross, 180.0), (lat, lng)])
+                else:
+                    # prev_lng near +180, lng near -180 (heading east)
+                    adj_lng = lng + 360.0
+                    t = (180.0 - prev_lng) / (adj_lng - prev_lng) if adj_lng != prev_lng else 0.5
+                    lat_cross = prev_lat + t * (lat - prev_lat)
+                    cur.append((lat_cross, 180.0))
+                    segments.append([(lat_cross, -180.0), (lat, lng)])
+                continue
+        cur.append((lat, lng))
     return [seg for seg in segments if len(seg) >= 2]
 
 
 def build_base_map() -> folium.Map:
-    """Builds a constant base Folium map so st_folium never remounts its iframe."""
-    return folium.Map(
-        location=[20.0, 15.0],
+    """Builds a constant base Folium map clipped at +/-180 so antimeridian routes meet the map edges."""
+    m = folium.Map(
+        location=[20.0, 0.0],
         zoom_start=2,
-        tiles="OpenStreetMap",
+        tiles=None,
         prefer_canvas=True,
         min_zoom=2,
         max_bounds=True,
         control_scale=False,
     )
+    folium.TileLayer("OpenStreetMap", no_wrap=True).add_to(m)
+    return m
 
 
 def compute_route_view(
@@ -190,14 +218,15 @@ def build_map(
 ) -> folium.Map:
     """Builds a canvas-rendered Folium map with ports and optional static sea route."""
     m = folium.Map(
-        location=center or [20.0, 15.0],
+        location=center or [20.0, 0.0],
         zoom_start=zoom,
-        tiles="OpenStreetMap",
+        tiles=None,
         prefer_canvas=True,
         min_zoom=2,
         max_bounds=True,
         control_scale=False,
     )
+    folium.TileLayer("OpenStreetMap", no_wrap=True).add_to(m)
 
     all_pts = _add_port_and_route_layers(
         m,

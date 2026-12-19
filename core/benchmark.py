@@ -103,6 +103,7 @@ def _run_engine_n_times(
     custom_origin: Optional[str] = None,
     custom_destination: Optional[str] = None,
     custom_distance_nm: Optional[float] = None,
+    custom_weather_factor: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Executes one engine for n_runs with deterministic seeds and aggregates stats."""
     costs: List[float] = []
@@ -119,6 +120,7 @@ def _run_engine_n_times(
             custom_origin=custom_origin,
             custom_destination=custom_destination,
             custom_distance_nm=custom_distance_nm,
+            custom_weather_factor=custom_weather_factor,
             pop_size=pop_size,
             generations=generations,
             algorithm=engine_key,
@@ -183,6 +185,7 @@ def run_benchmark_suite(
     custom_origin: Optional[str] = None,
     custom_destination: Optional[str] = None,
     custom_distance_nm: Optional[float] = None,
+    custom_weather_factor: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Executes head-to-head comparison across QIEA, NSGA-II, QPSO, and Hybrid QIEA-QPSO."""
     engines = [
@@ -212,6 +215,7 @@ def run_benchmark_suite(
             custom_origin=custom_origin,
             custom_destination=custom_destination,
             custom_distance_nm=custom_distance_nm,
+            custom_weather_factor=custom_weather_factor,
         )
 
     q_data = results["qiea"]

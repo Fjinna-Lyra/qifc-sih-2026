@@ -24,7 +24,7 @@ from core.maritime_models import (
 )
 from core.ports_data import PORTS_BY_UNLOCODE, haversine_nm
 from core.metocean import get_route_metocean
-from streamlit_app.map_selector import apply_pending_map_state, render_port_map_picker
+from streamlit_app.map_selector import apply_pending_map_state, render_metocean_panel, render_port_map_picker
 
 def render_scenarios_tab():
     apply_pending_map_state("scen_map")
@@ -55,7 +55,7 @@ def render_scenarios_tab():
         })
         
     df_fuels = pd.DataFrame(matrix_rows)
-    st.dataframe(df_fuels, use_container_width=True)
+    st.dataframe(df_fuels, width='stretch')
 
     # 2. Interactive Fuel Scenario Simulation on a Standard Voyage
     st.markdown("---")
@@ -92,7 +92,7 @@ def render_scenarios_tab():
         st.button(
             "Close Port Map" if st.session_state["st_scen_show_map"] else "Open Port Map",
             key="st_scen_toggle_map",
-            use_container_width=True,
+            width='stretch',
             on_click=_toggle_scen_map,
         )
         if route_choice == "CUSTOM_MAP":
@@ -121,11 +121,7 @@ def render_scenarios_tab():
             "grid_carbon_intensity_g_kwh": round(grid_g_kwh, 1),
         }
         if metocean:
-            st.caption(
-                f"Route Sea-State ({metocean['source']}): Wave Hs={metocean['avg_wave_height_m']}m · "
-                f"Wind={metocean['avg_wind_knots']} kts (Bft {int(metocean['avg_beaufort'])}) · "
-                f"Weather factor={metocean['weather_factor']}"
-            )
+            render_metocean_panel(metocean)
     else:
         route_info = MARITIME_ROUTES["R-01" if route_choice == "CUSTOM_MAP" else route_choice]
 
@@ -190,7 +186,7 @@ def render_scenarios_tab():
             height=300,
             margin=dict(l=20, r=20, t=35, b=20)
         )
-        st.plotly_chart(fig_bar, use_container_width=True)
+        st.plotly_chart(fig_bar, width='stretch')
 
     # Radar Chart
     st.markdown("---")
@@ -226,7 +222,7 @@ def render_scenarios_tab():
         height=380,
         margin=dict(l=20, r=20, t=30, b=20)
     )
-    st.plotly_chart(fig_radar, use_container_width=True)
+    st.plotly_chart(fig_radar, width='stretch')
 
     # 10-Year Decarbonization Roadmap
     st.markdown("---")
@@ -258,4 +254,4 @@ def render_scenarios_tab():
         color_discrete_sequence=["#64748B", "#38BDF8", "#10B981", "#8B5CF6", "#EC4899"],
         template="plotly_dark"
     )
-    st.plotly_chart(fig_area, use_container_width=True)
+    st.plotly_chart(fig_area, width='stretch')

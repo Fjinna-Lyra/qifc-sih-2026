@@ -64,7 +64,7 @@ def render_port_map_picker(prefix: str, speed_knots: float = 14.0) -> Tuple[Opti
             key=f_key,
         )
     with f_col2:
-        st.button("Clear selection", on_click=_clear, use_container_width=True, key=f"{prefix}_clear")
+        st.button("Clear selection", on_click=_clear, width='stretch', key=f"{prefix}_clear")
 
     if tier_filter.startswith("Main"):
         filtered_ports = [p for p in GLOBAL_PORTS if p.get("isMainPort")]
@@ -167,3 +167,70 @@ def render_port_map_picker(prefix: str, speed_knots: float = 14.0) -> Tuple[Opti
                     st.rerun()
 
     return origin_code, dest_code, sea_res
+
+
+def render_metocean_panel(metocean: Optional[Dict[str, Any]]) -> None:
+    """Renders live route sea-state metrics and waypoint breakdown from Open-Meteo."""
+    if not metocean:
+        return
+    import pandas as pd
+
+    source_labels = {
+        "open-meteo-live": "Open-Meteo Live",
+        "open-meteo-cache": "Open-Meteo Cached (3h TTL)",
+        "fallback": "Offline Fallback (Static 1.08×)",
+    }
+    src_text = source_labels.get(metocean.get("source", ""), metocean.get("source", ""))
+    bft = int(round(float(metocean.get("avg_beaufort", 3.0))))
+    label = metocean.get("sea_state_label", "Moderate")
+    wf = float(metocean.get("weather_factor", 1.08))
+    penalty_pct = float(metocean.get("fuel_penalty_pct", round((wf - 1.0) * 100.0, 1)))
+
+    st.markdown(f"**Live Route Sea Conditions** · `{src_text}`")
+    mc1, mc2, mc3, mc4 = st.columns(4)
+    mc1.metric("Sea State", label, f"Beaufort {bft}")
+    mc2.metric("Avg Wave Height (Hs)", f"{metocean.get('avg_wave_height_m', 1.5):.2f} m")
+    mc3.metric(
+        "Avg Wind / Current",
+        f"{metocean.get('avg_wind_knots', 12.0):.1f} kts",
+        f"Current {metocean.get('avg_current_knots', 0.3):.2f} kts",
+    )
+    mc4.metric("Weather Factor", f"{wf:.2f}×", f"+{penalty_pct:.1f}% fuel vs calm")
+
+    sea_regions = metocean.get("sea_regions") or []
+    if sea_regions:
+        st.caption("Live Conditions Across Seas / Oceans Traversed")
+        df_regions = pd.DataFrame([
+            {
+                "Sea / Ocean": r["sea_region"],
+                "Sea State": r["sea_state"],
+                "Avg Hs (m)": r["avg_wave_height_m"],
+                "Max Hs (m)": r["max_wave_height_m"],
+                "Wind (kts)": r["avg_wind_knots"],
+                "Beaufort": r["avg_beaufort"],
+                "Current (kts)": r.get("avg_current_knots"),
+                "Sea Level (m)": r.get("avg_sea_level_m"),
+                "Weather Factor": f"{r['weather_factor']:.2f}×",
+            }
+            for r in sea_regions
+        ])
+        st.dataframe(df_regions, width='stretch', hide_index=True)
+
+    wps = metocean.get("waypoints") or []
+    if wps:
+        with st.expander(f"Waypoint Sea-State Breakdown ({len(wps)} sampled points along route)", expanded=False):
+            df_wp = pd.DataFrame([
+                {
+                    "Waypoint": f"WP-{w['waypoint']}",
+                    "Sea / Ocean": w.get("sea_region", "—"),
+                    "Lat": w["lat"],
+                    "Lng": w["lng"],
+                    "Wave Hs (m)": w.get("wave_height_m"),
+                    "Wind (kts)": w.get("wind_knots"),
+                    "Beaufort": w.get("beaufort"),
+                    "Current (kts)": w.get("current_knots"),
+                    "Sea Level (m)": w.get("sea_level_m"),
+                }
+                for w in wps
+            ])
+            st.dataframe(df_wp, width='stretch', hide_index=True)

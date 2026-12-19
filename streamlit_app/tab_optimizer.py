@@ -29,6 +29,7 @@ from core.carbon_economics import (
 )
 from core.ports_data import GLOBAL_PORTS, PORTS_BY_UNLOCODE, haversine_nm
 from core.metocean import get_route_metocean
+from streamlit_app.map_selector import render_metocean_panel
 from core.map_renderer import (
     build_base_map,
     build_map_layers,
@@ -176,7 +177,7 @@ def render_optimizer_tab():
         st.button(
             "Close Port Map" if st.session_state["st_opt_show_map"] else "Open Port Map",
             key="st_opt_toggle_map",
-            use_container_width=True,
+            width='stretch',
             on_click=_toggle_map_callback,
         )
 
@@ -287,7 +288,7 @@ def render_optimizer_tab():
                 key="st_opt_tier_filter",
             )
         with f_col2:
-            st.button("Clear selection", on_click=_clear_selection_callback, use_container_width=True, key="st_opt_clear_ports")
+            st.button("Clear selection", on_click=_clear_selection_callback, width='stretch', key="st_opt_clear_ports")
 
         if tier_filter.startswith("Main"):
             filtered_ports = [p for p in GLOBAL_PORTS if p.get("isMainPort")]
@@ -366,10 +367,11 @@ def render_optimizer_tab():
                     "Passages": straits_str,
                     "Sea-State": f"Hs {metocean['avg_wave_height_m']}m · {metocean['avg_wind_knots']}kt (wf={custom_weather_factor})",
                 }]),
-                use_container_width=True,
+                width='stretch',
                 hide_index=True,
             )
-            st.caption(f"Sea-state source: {metocean['source']}. Disclaimer: Estimates only — excludes port handling, customs clearance, and waiting time.")
+            render_metocean_panel(metocean)
+            st.caption("Disclaimer: Estimates only — excludes port handling, customs clearance, and waiting time.")
 
     st.markdown("<br>", unsafe_allow_html=True)
     run_btn = st.button("Run Fleet Optimization", width="stretch", type="primary", key="st_opt_run_btn")
@@ -518,7 +520,7 @@ def render_optimizer_tab():
             height=450,
             margin=dict(l=20, r=20, t=40, b=20)
         )
-        st.plotly_chart(fig_pareto, use_container_width=True)
+        st.plotly_chart(fig_pareto, width='stretch')
 
     st.markdown("---")
     st.subheader("Optimal Fleet Composition & Vessel Assignment Details")
@@ -554,7 +556,7 @@ def render_optimizer_tab():
                 "CII Grade": v["cii_grade"]
             })
             
-        st.dataframe(pd.DataFrame(vessels_table), use_container_width=True)
+        st.dataframe(pd.DataFrame(vessels_table), width='stretch')
 
         st.download_button(
             label="Download Selected Fleet Plan (JSON)",
@@ -568,7 +570,7 @@ def render_optimizer_tab():
     st.subheader(f"Green-Fuel Carbon Tax Crossover ({dist_val:,.0f} nm Route)")
     st.plotly_chart(
         build_crossover_chart(distance_nm=dist_val, carbon_tax_per_ton=float(carbon_tax_val)),
-        use_container_width=True,
+        width='stretch',
     )
     econ_rows = compute_voyage_fuel_economics(distance_nm=dist_val, carbon_tax_per_ton=float(carbon_tax_val))
     econ_table = [
@@ -583,7 +585,7 @@ def render_optimizer_tab():
         }
         for r in econ_rows
     ]
-    st.dataframe(pd.DataFrame(econ_table), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(econ_table), width='stretch', hide_index=True)
 
     st.markdown("---")
     h_col1, h_col2 = st.columns([4, 1])
@@ -596,6 +598,6 @@ def render_optimizer_tab():
 
     history_rows = get_optimization_history(limit=15)
     if history_rows:
-        st.dataframe(pd.DataFrame(history_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(history_rows), width='stretch', hide_index=True)
     else:
         st.caption("No optimization runs recorded yet.")
