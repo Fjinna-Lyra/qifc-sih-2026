@@ -111,6 +111,7 @@ def render_port_map_picker(prefix: str, speed_knots: float = 14.0) -> Tuple[Opti
             st.metric("Sea Route", "—", "Select 2 ports")
 
     st.caption("Tap a port to set origin, tap another to set destination.")
+    show_lanes = st.checkbox("Show Global Shipping Lanes", value=False, key=f"{prefix}_show_lanes")
 
     fit_once = bool(st.session_state.pop(f"{prefix}_fit_once", False))
     route_coords = sea_res["geojson"]["geometry"]["coordinates"] if sea_res else None
@@ -122,6 +123,7 @@ def render_port_map_picker(prefix: str, speed_knots: float = 14.0) -> Tuple[Opti
         origin_unlocode=origin_code,
         dest_unlocode=dest_code,
         sea_route_coords=route_coords,
+        show_shipping_lanes=show_lanes,
     )
 
     map_data = st_folium(

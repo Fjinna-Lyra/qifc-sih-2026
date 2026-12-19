@@ -4,11 +4,26 @@ Uses canvas rendering (prefer_canvas=True), individual CircleMarkers (no cluster
 UN/LOCODE tooltips for click identification, and antimeridian-safe static route lines.
 """
 
+from functools import lru_cache
+import json
+import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 import folium
 
 _UNLOCODE_RE = re.compile(r"\[([A-Z0-9]{5})\]")
+_SHIPPING_LANES_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "shipping_lanes.geojson"
+)
+
+
+@lru_cache(maxsize=1)
+def load_shipping_lanes() -> Optional[Dict[str, Any]]:
+    """Loads Global Shipping Lanes GeoJSON from data/shipping_lanes.geojson if present."""
+    if os.path.isfile(_SHIPPING_LANES_PATH):
+        with open(_SHIPPING_LANES_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return None
 
 
 def extract_unlocode_from_tooltip(tooltip: Optional[str]) -> Optional[str]:
@@ -78,8 +93,21 @@ def _add_port_and_route_layers(
     origin_unlocode: Optional[str] = None,
     dest_unlocode: Optional[str] = None,
     sea_route_coords: Optional[List[List[float]]] = None,
+    show_shipping_lanes: bool = False,
 ) -> List[Tuple[float, float]]:
-    """Adds ordered port CircleMarkers (Small -> Medium -> Large -> Selected) and route polylines."""
+    """Adds optional shipping lanes, ordered port CircleMarkers (Small -> Medium -> Large -> Selected), and route polylines."""
+    if show_shipping_lanes:
+        lanes = load_shipping_lanes()
+        if lanes:
+            def _lane_style(feature: Dict[str, Any]) -> Dict[str, Any]:
+                ltype = (feature.get("properties") or {}).get("Type", "")
+                if ltype == "Major":
+                    return {"color": "#0ea5e9", "weight": 1.8, "opacity": 0.45, "interactive": False}
+                if ltype == "Middle":
+                    return {"color": "#38bdf8", "weight": 1.1, "opacity": 0.30, "interactive": False}
+                return {"color": "#64748b", "weight": 0.7, "opacity": 0.20, "interactive": False}
+
+            folium.GeoJson(lanes, name="Global Shipping Lanes", style_function=_lane_style).add_to(target)
     selected_codes = {c for c in (origin_unlocode, dest_unlocode) if c}
     small_ports = []
     medium_ports = []
@@ -135,10 +163,18 @@ def build_map_layers(
     origin_unlocode: Optional[str] = None,
     dest_unlocode: Optional[str] = None,
     sea_route_coords: Optional[List[List[float]]] = None,
+    show_shipping_lanes: bool = False,
 ) -> folium.FeatureGroup:
-    """Builds a FeatureGroup containing port markers and optional sea route for st_folium."""
+    """Builds a FeatureGroup containing port markers, optional shipping lanes, and sea route for st_folium."""
     fg = folium.FeatureGroup(name="Ports and Route")
-    _add_port_and_route_layers(fg, ports, origin_unlocode, dest_unlocode, sea_route_coords)
+    _add_port_and_route_layers(
+        fg,
+        ports,
+        origin_unlocode,
+        dest_unlocode,
+        sea_route_coords,
+        show_shipping_lanes=show_shipping_lanes,
+    )
     return fg
 
 
@@ -150,6 +186,7 @@ def build_map(
     center: Optional[List[float]] = None,
     zoom: int = 2,
     fit_route_bounds: bool = False,
+    show_shipping_lanes: bool = False,
 ) -> folium.Map:
     """Builds a canvas-rendered Folium map with ports and optional static sea route."""
     m = folium.Map(
@@ -162,7 +199,14 @@ def build_map(
         control_scale=False,
     )
 
-    all_pts = _add_port_and_route_layers(m, ports, origin_unlocode, dest_unlocode, sea_route_coords)
+    all_pts = _add_port_and_route_layers(
+        m,
+        ports,
+        origin_unlocode,
+        dest_unlocode,
+        sea_route_coords,
+        show_shipping_lanes=show_shipping_lanes,
+    )
     if fit_route_bounds and len(all_pts) >= 2:
         lats = [pt[0] for pt in all_pts]
         lngs = [pt[1] for pt in all_pts]

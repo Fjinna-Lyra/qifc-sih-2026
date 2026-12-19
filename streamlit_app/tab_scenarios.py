@@ -23,6 +23,7 @@ from core.maritime_models import (
     get_grid_carbon_intensity,
 )
 from core.ports_data import PORTS_BY_UNLOCODE, haversine_nm
+from core.metocean import get_route_metocean
 from streamlit_app.map_selector import apply_pending_map_state, render_port_map_picker
 
 def render_scenarios_tab():
@@ -111,13 +112,20 @@ def render_scenarios_tab():
             if op and dp
             else get_grid_carbon_intensity(op.get("country") if op else None)
         )
+        metocean = get_route_metocean(sea_res["geojson"]["geometry"]["coordinates"]) if sea_res else None
         route_info = {
             "name": f"{op['name']} -> {dp['name']}" if op and dp else "Custom Map Route",
             "distance_nm": max(50.0, float(dist_val)),
-            "avg_weather_factor": 1.08,
+            "avg_weather_factor": float(metocean["weather_factor"]) if metocean else 1.08,
             "shore_power_avail_origin": include_shore_power,
             "grid_carbon_intensity_g_kwh": round(grid_g_kwh, 1),
         }
+        if metocean:
+            st.caption(
+                f"Route Sea-State ({metocean['source']}): Wave Hs={metocean['avg_wave_height_m']}m · "
+                f"Wind={metocean['avg_wind_knots']} kts (Bft {int(metocean['avg_beaufort'])}) · "
+                f"Weather factor={metocean['weather_factor']}"
+            )
     else:
         route_info = MARITIME_ROUTES["R-01" if route_choice == "CUSTOM_MAP" else route_choice]
 
