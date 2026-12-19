@@ -236,10 +236,10 @@
               <div class="arch-box"><strong>Prediction</strong><span>CatBoost / scikit-learn fallback and prediction post-processing</span></div>
               <div class="arch-box"><strong>Optimization</strong><span>QIEA, NSGA-II, QPSO, hybrid; shared problem decoder and Pareto helpers</span></div>
               <div class="arch-box"><strong>Maritime domain</strong><span>Fuel, vessel, route, cost, emissions and CII assumptions</span></div>
-              <div class="arch-box"><strong>Sea routing</strong><span>Port lookup, searoute graph, passage restrictions and SQLite route cache</span></div>
+              <div class="arch-box"><strong>Sea routing &amp; metocean</strong><span>Port lookup, searoute graph, Open-Meteo live waves/wind, SQLite cache</span></div>
             </div>
             <div class="arch-arrow">↑ model and reference inputs ↓</div>
-            <div class="arch-box"><strong>Data and artifacts</strong><span>datasets/ and data/ · models/ · data/ports.json · global port-index inputs · route_cache.db</span></div>
+            <div class="arch-box"><strong>Data and artifacts</strong><span>EU-MRV 2025 · Ember 2025 · FuelEU/IMO JSON tables · shipping_lanes.geojson · ports.json · route_cache.db</span></div>
           </div>
         </div>
         <div class="grid-3" style="margin-top:16px">
@@ -303,10 +303,50 @@
 
         <article class="card">
           <span class="index">M7</span><h3>Benchmark, CII and user-facing flows</h3>
-          <p><code>core/benchmark.py</code> runs the four optimizers on a configured route/cargo case, supports multiple seeds, and returns runtime and front summaries. The response includes cost/emission summaries, number of Pareto solutions, convergence histories and spacing information; the benchmark UI compares runs and charts results.</p>
-          <p>The CII endpoint computes an indicative attained/required ratio and an A–E grade using the project's reference formulas. The frontend demo's Mission, Voyage, Fleet, Fuels and Proof chapters connect the APIs into a walkthrough; the separate Streamlit dashboard exposes additional views.</p>
-          <span class="tag">/benchmark</span><span class="tag">/cii-evaluate</span><span class="tag">/health</span><span class="tag">5-chapter demo</span>
+          <p><code>core/benchmark.py</code> runs the four optimizers on a configured route/cargo case (including live custom-route weather factors), supports multiple seeds, and returns runtime and front summaries. The response includes cost/emission summaries, number of Pareto solutions, convergence histories and spacing information; the benchmark UI compares runs and charts results.</p>
+          <p>The CII endpoint computes an indicative attained/required ratio and an A–E grade using class-specific <code>MEPC.337/338/339(76)</code> formulas. The frontend-v2 demo's Mission, Voyage, Fleet, Fuels and Proof chapters connect <code>/api/benchmarks</code>, <code>/api/route</code>, and non-blocking <code>POST /api/metocean</code> into a zero-latency walkthrough; the Streamlit dashboard exposes full interactive Folium maps and EU-MRV diagnostics.</p>
+          <span class="tag">/benchmark</span><span class="tag">/api/benchmarks</span><span class="tag">/api/metocean</span><span class="tag">/cii-evaluate</span>
         </article>
+      </div>
+    </section>
+
+    <section class="content" id="datasets">
+      <div class="wrap">
+        <div class="section-lead">
+          <div><div class="eyebrow">03b · 4-Phase Data &amp; Physics Pipeline</div><h2>Grounded in EU-MRV, Ember, FuelEU, IMO MEPC &amp; live Open-Meteo.</h2></div>
+          <p>Static assumptions were replaced in four structured phases—combining versioned regulatory tables, 2025 real-ship EU-MRV calibration, non-blocking live route metocean, and antimeridian-safe shipping-lane overlays.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Phase</th><th>Datasets / Sources</th><th>Usage &amp; Technical Implementation</th><th>Verified Output</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>Phase 1</strong><br>Reference Tables</td>
+                <td>IMO MEPC.337/338/339(76); FuelEU Maritime Reg. (EU) 2023/1805 Annex II; Ship &amp; Bunker (Dec 17); ICAP ETS; Ember 2025 CSV</td>
+                <td>Versioned JSON tables in <code>data/</code> (<code>cii_reference_factors.json</code>, <code>fuel_benchmarks.json</code>, <code>carbon_pricing_benchmarks.json</code>, <code>grid_carbon_intensity.json</code>). Formulas: <code>CII_req = a·DWT^(-c)·(1 − Z/100)</code>, <code>WtW = WtT + TtW</code>, and break-even <code>τ* = (Cost_green − Cost_conv)/(CO2_conv − CO2_green)</code>.</td>
+                <td><strong>209 countries</strong> (193/225 port countries) mapped for shore power; EU ETS 40%/70%/100% &amp; IMO levy presets.</td>
+              </tr>
+              <tr>
+                <td><strong>Phase 2</strong><br>EU-MRV Calibration</td>
+                <td>THETIS-MRV 2025 Annual Report (17,604 ships)</td>
+                <td><code>scripts/prepare_eu_mrv.py</code> filters cargo classes, derives distance/speed and DWT, normalizes burn per 1,000 nm, grades CII, calibrates <code>FuelPredictor</code> (80% split), and evaluates on a held-out 20% split.</td>
+                <td><strong>11,664</strong> cleaned ships; calibrated <strong>Test R² = 0.8939</strong>; held-out EU-MRV <strong>R² = 0.6113</strong>, <strong>MAE = 28.82 t/1k nm</strong> (Bulk 18.76% MAPE).</td>
+              </tr>
+              <tr>
+                <td><strong>Phase 3</strong><br>Live Sea-State</td>
+                <td>Open-Meteo Marine &amp; Weather Forecast APIs (free JSON)</td>
+                <td><code>core/metocean.py</code> samples 8 <code>[-180, +180]</code> waypoints, fetches <code>wave_height</code>, <code>ocean_current_velocity</code>, <code>sea_level_height_msl</code>, and <code>wind_speed_10m</code>, computes <code>wf = 1.0 + 0.05·Bft + 0.02·Hs</code>, groups by sea/ocean basin (<code>classify_sea_region</code>), and caches 3h in SQLite.</td>
+                <td>Non-blocking <code>POST /api/metocean</code> in React + live per-sea table in Streamlit; silent <code>1.08×</code> offline fallback.</td>
+              </tr>
+              <tr>
+                <td><strong>Phase 4</strong><br>Map &amp; Lanes</td>
+                <td>Global Shipping Lanes (<code>Shipping_Lanes_v1.geojson</code>)</td>
+                <td><code>core/map_renderer.py</code> renders Major/Middle/Minor lanes underneath Small/Medium/Large port markers, clips tiles at <code>±180°</code> (<code>no_wrap=True</code>), and interpolates exact crossing latitudes in <code>split_antimeridian()</code>.</td>
+                <td>Clean trans-Pacific route continuity across <code>±180°</code> without map reload hangs.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 

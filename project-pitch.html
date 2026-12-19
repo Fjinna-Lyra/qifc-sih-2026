@@ -379,7 +379,22 @@
             </ul>
           </article>
         </div>
-        <div class="callout">The reported R² is a held-out test-set metric from the bundled model metadata (README reports R² = 0.9948). It describes model fit on that evaluation split; it is not a guarantee of accuracy for every ship, fuel, route or future operating condition.</div>
+        <div class="callout">The fuel predictor is calibrated and benchmarked against <strong>11,664 real 2025 EU-MRV cargo vessels</strong> (Test R² = 0.8939; held-out 20% EU-MRV R² = 0.6113, MAE = 28.82 t / 1,000 nm). It remains a scenario/decision-support estimate rather than a certified vessel digital twin.</div>
+      </div>
+    </section>
+
+    <section class="content" id="phases">
+      <div class="wrap">
+        <div class="section-heading">
+          <div><div class="eyebrow">Data &amp; Physics · 4 Phases</div><h2>Real-world datasets powering every decision.</h2></div>
+          <p class="section-intro">Every layer—from shore-power grid intensity and IMO CII curves to live wave/wind penalties and EU-MRV validation—is backed by traceable public datasets and offline-safe fallbacks.</p>
+        </div>
+        <div class="cards">
+          <article class="card"><div class="icon">01</div><h3>Phase 1 · Regulatory &amp; Grid Tables</h3><p>IMO <code>MEPC.337/338/339(76)</code> CII parameters, FuelEU Maritime Annex II WtT+TtW factors, Ship &amp; Bunker prices, ICAP EU ETS presets, and Ember 2025 grid intensity for <strong>209 countries</strong>.</p></article>
+          <article class="card"><div class="icon">02</div><h3>Phase 2 · EU-MRV 2025 Validation</h3><p>11,664 real cargo ships cleaned and CII-graded; held-out validation (2,333 ships) proves Bulk (18.8% MAPE), Container (31.0%), and Tanker (29.9%) fuel scaling.</p></article>
+          <article class="card"><div class="icon">03</div><h3>Phase 3 · Live Open-Meteo Sea-State</h3><p>Non-blocking wave height (<em>Hs</em>), wind (Beaufort), ocean current, and sea level per ocean basin traversed—feeding <code>wf = 1 + 0.05·Bft + 0.02·Hs</code> directly into the Pareto optimizers.</p></article>
+        </div>
+        <div class="callout" style="margin-top:18px"><strong>Phase 4 · Global Shipping Lanes &amp; Antimeridian Routing:</strong> Toggleable Major/Middle/Minor shipping lanes (<code>Shipping_Lanes_v1.geojson</code>) and exact <code>±180°</code> date-line route wrapping keep trans-Pacific voyages continuous without UI latency.</div>
       </div>
     </section>
 
