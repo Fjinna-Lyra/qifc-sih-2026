@@ -57,7 +57,8 @@ function leaders(res, row) {
   return new Set(vals.flatMap((v, i) => (Math.abs(v - best) < 1e-9 ? [i] : [])));
 }
 
-export default function Proof({ setError }) {
+export default function Proof({ data, setError }) {
+  const mrv = data?.benchmarks?.eu_mrv_validation;
   const [cargo, setCargo] = useState(cache?.cargo ?? 65000);
   const [gens, setGens] = useState(cache?.gens ?? 35);
   const [runs, setRuns] = useState(cache?.runs ?? 1);
@@ -139,6 +140,11 @@ export default function Proof({ setError }) {
           <div className="mono muted" style={{ fontSize: 10.5, marginTop: 3, letterSpacing: '0.04em' }}>
             JNPT → Singapore · same population, generations and seeds for every engine{runs > 1 ? ` · best of ${runs} seeded runs, runtime averaged` : ''}{tax ? ` · costs include $${tax}/t carbon tax` : ''}
           </div>
+          {mrv?.metrics && (
+            <div className="mono" style={{ fontSize: 10.5, marginTop: 4, letterSpacing: '0.05em', color: 'var(--signal)' }}>
+              EU-MRV 2025 VALIDATION · {mrv.total_cleaned_vessels?.toLocaleString()} SHIPS · HELD-OUT R² {mrv.metrics.r2} · MAE {mrv.metrics.mae} t/1k nm
+            </div>
+          )}
         </div>
       </div>
 

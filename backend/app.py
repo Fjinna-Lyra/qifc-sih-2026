@@ -204,7 +204,9 @@ def get_sea_route(
         raise HTTPException(status_code=400, detail="Origin and destination are the same port")
 
     try:
-        return compute_sea_route(
+        from core.maritime_models import get_grid_carbon_intensity
+
+        res = compute_sea_route(
             orig,
             dest,
             speed_knots=speed_knots,
@@ -212,6 +214,16 @@ def get_sea_route(
             avoid_panama=avoid_panama,
             avoid_malacca=avoid_malacca,
         )
+        o_grid = get_grid_carbon_intensity(orig.get("country"))
+        d_grid = get_grid_carbon_intensity(dest.get("country"))
+        res["grid_carbon_intensity"] = {
+            "origin_country": orig.get("country"),
+            "origin_gco2_per_kwh": o_grid,
+            "dest_country": dest.get("country"),
+            "dest_gco2_per_kwh": d_grid,
+            "avg_gco2_per_kwh": round((o_grid + d_grid) / 2.0, 1),
+        }
+        return res
     except RouteUnavailableError as e:
         raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:
@@ -400,6 +412,36 @@ def evaluate_cii(req: CIICheckRequest) -> Dict[str, Any]:
         }
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"CII Evaluation error: {str(e)}")
+
+
+@app.get("/api/benchmarks", tags=["Maritime Data"])
+def get_benchmarks() -> Dict[str, Any]:
+    """Returns cached Phase 1 reference benchmarks and Phase 2 EU-MRV 2025 validation summary."""
+    from core.maritime_models import CII_REFERENCE_DATA, FUEL_BENCHMARKS_DATA, _load_json_data
+    from core.carbon_economics import CARBON_PRICING_DATA
+
+    mrv_path = os.path.join(_workspace_root, "models", "eu_mrv_validation.json")
+    eu_mrv = {}
+    if os.path.isfile(mrv_path):
+        import json
+        with open(mrv_path, "r", encoding="utf-8") as f:
+            eu_mrv = json.load(f)
+
+    return {
+        "carbon_pricing": CARBON_PRICING_DATA,
+        "fuel_benchmarks": FUEL_BENCHMARKS_DATA,
+        "cii_reference": CII_REFERENCE_DATA,
+        "eu_mrv_validation": eu_mrv,
+    }
+
+
+@app.post("/api/metocean", tags=["Sea Routing"])
+def get_metocean(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Non-blocking live Open-Meteo sea-state & per-sea breakdown for route coordinates."""
+    from core.metocean import get_route_metocean
+
+    coords = payload.get("coords") if isinstance(payload, dict) else None
+    return get_route_metocean(coords)
 
 
 # Serve the pre-built main frontend (frontend-v2/dist) at http://localhost:8000/ so the UI

@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default function App() {
   const [chapter, setChapter] = useState(0);
-  const [data, setData] = useState({ health: null, fuels: null, vessels: [], routes: {}, ports: [], portIndex: {} });
+  const [data, setData] = useState({ health: null, fuels: null, vessels: [], routes: {}, ports: [], portIndex: {}, benchmarks: null });
   const [steps, setSteps] = useState([
     { label: 'LINK · FASTAPI BACKEND', value: null },
     { label: 'CATBOOST FUEL PREDICTOR', value: null },
@@ -26,6 +26,7 @@ export default function App() {
   const [online, setOnline] = useState(false);
   const [error, setError] = useState(null);
   const [voyageScene, setVoyageScene] = useState(null); // {path, from, to}
+  const [liveVoyage, setLiveVoyage] = useState(null); // {origin, destination, distance_nm, weather_factor, sea_state_label}
   const [clock, setClock] = useState(new Date());
 
   const step = (i, value, err) => setSteps((s) => s.map((x, j) => (j === i ? { ...x, value, error: err } : x)));
@@ -46,11 +47,16 @@ export default function App() {
       const portIndex = Object.fromEntries(ports.map((p) => [p.unlocode, p]));
       const main = ports.filter((p) => p.isMainPort);
       step(2, `${ports.length.toLocaleString()} PORTS · ${main.length} MAJOR`);
-      const [fuels, vessels, routes] = await Promise.all([api.fuels(), api.vessels(), api.routes()]);
+      const [fuels, vessels, routes, benchmarks] = await Promise.all([
+        api.fuels(),
+        api.vessels(),
+        api.routes(),
+        api.benchmarks().catch(() => null),
+      ]);
       step(3, `${vessels.length} VESSELS · ${Object.keys(fuels).length} FUELS · ${Object.keys(routes).length} LANES`);
       if (animate) await sleep(250);
       step(4, 'ARMED');
-      setData({ health, fuels, vessels, routes, ports: main, portIndex });
+      setData({ health, fuels, vessels, routes, ports: main, portIndex, benchmarks });
       loaded.current = true;
       setError(null);
       return true;
@@ -146,7 +152,7 @@ export default function App() {
 
   const layerClass = { mission: 'hero', voyage: '', fleet: 'dim', fuels: 'dim', proof: 'dim' }[id];
 
-  const shared = { data, go, setError };
+  const shared = { data, go, setError, liveVoyage, onLiveVoyage: setLiveVoyage };
 
   return (
     <div className={`stage letterbox ${id === 'mission' && booted ? 'on' : ''}`}>

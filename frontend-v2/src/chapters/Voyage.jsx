@@ -62,7 +62,7 @@ function SpeedCurve({ points, current }) {
   );
 }
 
-export default function Voyage({ data, onScene, setError }) {
+export default function Voyage({ data, onScene, setError, onLiveVoyage }) {
   const { vessels, fuels, routes, ports, portIndex } = data;
   const allPorts = useMemo(() => Object.values(portIndex), [portIndex]);
   const [mode, setMode] = useState('corridor');
@@ -80,6 +80,7 @@ export default function Voyage({ data, onScene, setError }) {
   const [directNm, setDirectNm] = useState(null); // unrestricted distance, for the detour readout
   const [pred, setPred] = useState(null);
   const [curve, setCurve] = useState([]);
+  const [metocean, setMetocean] = useState(null);
   const vessel = vessels.find((v) => v.vessel_id === vesselId) || vessels[0];
 
   // corridor -> endpoints
@@ -89,11 +90,13 @@ export default function Voyage({ data, onScene, setError }) {
     if (portIndex[a] && portIndex[b]) { setFrom(portIndex[a]); setTo(portIndex[b]); }
   }, [mode, routeId, portIndex]);
 
-  // endpoints -> sea route (searoute on the backend)
+  // endpoints -> sea route (searoute on the backend) + non-blocking Open-Meteo sea-state
   useEffect(() => {
     if (!from || !to || from.unlocode === to.unlocode) return;
     let alive = true;
+    const metCtl = new AbortController();
     setRouting(true);
+    setMetocean(null);
     const restricted = avoid.suez || avoid.panama || avoid.malacca;
     Promise.all([
       api.seaRoute(from.unlocode, to.unlocode, speed, avoid),
@@ -105,15 +108,36 @@ export default function Voyage({ data, onScene, setError }) {
         setRouteErr(null);
         setDirectNm(direct ? direct.distance_nm : null);
         onScene({ from: r.origin, to: r.destination, path: r.geojson.geometry.coordinates });
+        onLiveVoyage?.({
+          origin: r.origin.name,
+          destination: r.destination.name,
+          distance_nm: r.distance_nm,
+          weather_factor: 1.08,
+          sea_state_label: weather,
+        });
+        api.metocean(r.geojson.geometry.coordinates, metCtl.signal)
+          .then((m) => {
+            if (!alive) return;
+            setMetocean(m);
+            onLiveVoyage?.({
+              origin: r.origin.name,
+              destination: r.destination.name,
+              distance_nm: r.distance_nm,
+              weather_factor: m.weather_factor,
+              sea_state_label: m.sea_state_label,
+              source: m.source,
+            });
+          })
+          .catch(() => {});
       })
       .catch((e) => {
         if (!alive) return;
         // never leave the previous lane's route and prediction on screen for an impossible one
-        setRoute(null); setDirectNm(null); setPred(null); setCurve([]); onScene(null);
+        setRoute(null); setDirectNm(null); setPred(null); setCurve([]); setMetocean(null); onScene(null);
         setRouteErr(e.message.replace(/^\d+ · /, ''));
       })
       .finally(() => alive && setRouting(false));
-    return () => { alive = false; };
+    return () => { alive = false; metCtl.abort(); };
     // speed only changes transit time; refetch is cheap and cached server-side
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from?.unlocode, to?.unlocode, avoid.suez, avoid.panama, avoid.malacca]);
@@ -234,6 +258,32 @@ export default function Voyage({ data, onScene, setError }) {
                 {distance - directNm > 1
                   ? `DETOUR +${fmt.t(distance - directNm, 0)} NM · +${((distance - directNm) / speed / 24).toFixed(1)} DAYS VS DIRECT`
                   : 'NO DETOUR · DIRECT ROUTE ALREADY CLEAR'}
+              </div>
+            )}
+            {route?.grid_carbon_intensity && (
+              <div className="sub mono muted" style={{ fontSize: 11, marginTop: 8, letterSpacing: '0.06em' }}>
+                SHORE GRID · {route.grid_carbon_intensity.avg_gco2_per_kwh} gCO₂e/kWh ({route.grid_carbon_intensity.origin_country} {Math.round(route.grid_carbon_intensity.origin_gco2_per_kwh)} · {route.grid_carbon_intensity.dest_country} {Math.round(route.grid_carbon_intensity.dest_gco2_per_kwh)})
+              </div>
+            )}
+            {metocean && (
+              <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
+                <div className="label" style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Live sea-state · {metocean.sea_state_label} (Bft {Math.round(metocean.avg_beaufort)})</span>
+                  <span style={{ color: 'var(--signal)' }}>{metocean.weather_factor}×</span>
+                </div>
+                <div className="sub mono muted" style={{ fontSize: 11, marginTop: 5 }}>
+                  Hs {metocean.avg_wave_height_m}m · Wind {metocean.avg_wind_knots}kt · Current {metocean.avg_current_knots}kt · {metocean.source}
+                </div>
+                {metocean.sea_regions?.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                    {metocean.sea_regions.map((sr) => (
+                      <span key={sr.sea_region} className="mono" style={{ fontSize: 10, padding: '3px 7px', borderRadius: 4, border: '1px solid var(--line)', color: 'var(--ink-2)' }}
+                        title={`Hs ${sr.avg_wave_height_m}m (max ${sr.max_wave_height_m}m) · Wind ${sr.avg_wind_knots}kt · Sea Level ${sr.avg_sea_level_m ?? '—'}m`}>
+                        {sr.sea_region} · {sr.avg_wave_height_m}m ({sr.weather_factor}×)
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>

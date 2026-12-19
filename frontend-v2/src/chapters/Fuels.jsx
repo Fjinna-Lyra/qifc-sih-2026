@@ -77,6 +77,7 @@ export default function Fuels({ data, setError }) {
   const maxCost = econ ? Math.max(...names.map((k) => econ[k].cost)) : 1;
   const maxGhg = voyage ? Math.max(...Object.values(voyage).map((r) => r.lifecycle_ghg_emissions_tons)) : 1;
   const f = fuels[hover];
+  const benchFuel = data.benchmarks?.fuel_benchmarks?.fuels?.[hover];
   const v = voyage?.[hover];
   const e = econ?.[hover];
 
@@ -176,7 +177,8 @@ export default function Fuels({ data, setError }) {
               <div className="stat sm"><span className="label">Fuel bill</span><div className="num"><Count value={v ? v.fuel_cost_usd / 1000 : null} decimals={0} prefix="$" suffix="k" /></div></div>
             </div>
             <div className="rule" />
-            <div className="kv"><span>Price</span><span className="amber">{fmt.usd(f?.cost_per_ton)} / t</span></div>
+            <div className="kv"><span>Price</span><span className="amber">{fmt.usd(f?.cost_per_ton)} / t{benchFuel?.price_usd_per_ton ? ` (${fmt.usd(benchFuel.price_usd_per_ton.low)}–${fmt.usd(benchFuel.price_usd_per_ton.high)})` : ''}</span></div>
+            {benchFuel && <div className="kv"><span>FuelEU WtT + TtW</span><span>{benchFuel.wtt_g_co2e_per_mj} + {benchFuel.ttw_g_co2e_per_mj} gCO₂e/MJ</span></div>}
             <div className="kv"><span>Storage · maturity</span><span>{f?.storage_temp_c} °C · {f?.maturity}</span></div>
             <div className="kv"><span>Bunkering</span><span>{f?.bunkering_availability}</span></div>
             <div className="kv"><span>{ship?.vessel_name} engines</span><span className={fitted(hover) ? 'green' : 'amber'}>{fitted(hover) ? `Can burn ${hover}` : 'Can’t burn it · estimate if converted'}</span></div>

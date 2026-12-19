@@ -139,6 +139,29 @@ $$\begin{bmatrix} \alpha'_j \\ \beta'_j \end{bmatrix} = \begin{bmatrix} \cos(\De
 
 where $\Delta\theta_j = s(\alpha_j, \beta_j) \cdot \theta_0$ dynamically updates phase towards non-dominated Pareto leaders.
 
+### 5. IMO CII Compliance & Reduction Schedule (`MEPC.337/338/339(76)`)
+
+$$\text{CII}_{\text{ref}} = a \cdot \text{DWT}^{-c}, \qquad \text{CII}_{\text{req}}(y) = \text{CII}_{\text{ref}} \cdot \left(1 - \frac{Z(y)}{100}\right), \qquad \text{CII}_{\text{att}} = \frac{\text{CO}_2 \cdot 10^6}{\text{DWT} \cdot d}$$
+
+* Class-specific $(a, c)$ and $dd$-rating boundaries ($d_1$–$d_4$ for **A–E** grades) are stored in [`data/cii_reference_factors.json`](data/cii_reference_factors.json), with annual $Z\%$ cuts (`2023: 5%`, `2024: 7%`, `2025: 9%`, `2026: 11%`–`2030: 19%`).
+
+### 6. FuelEU Well-to-Wake (WtW) & Carbon-Tax Crossover
+
+$$\text{EF}_{\text{WtW}} = \text{EF}_{\text{WtT}} + \text{EF}_{\text{TtW}}, \qquad \tau^{*} = \frac{\text{Cost}_{\text{green}} - \text{Cost}_{\text{conv}}}{\text{CO}_{2,\text{conv}} - \text{CO}_{2,\text{green}}}$$
+
+* Break-even carbon price $\tau^{*}$ (`$/t CO₂`) identifies the exact carbon levy at which each green pathway reaches total-cost parity with HFO.
+
+---
+
+## 4-Phase Real-World Dataset & Physics Pipeline
+
+| Phase | Datasets & Sources Used | How Used in `qifc-sih-2026` |
+| :--- | :--- | :--- |
+| **Phase 1: Ground-Truth Reference Tables** | **IMO MEPC.337/338/339(76)**, **FuelEU Maritime (Reg. EU 2023/1805 Annex II)**, **Ship & Bunker** (Dec 17 hub snapshot), **ICAP ETS** (`2024–2026`), **Ember Yearly Electricity Data** (`release_generation_yearly_global.csv`) | Encoded into versioned JSON tables (`data/cii_reference_factors.json`, `data/fuel_benchmarks.json`, `data/carbon_pricing_benchmarks.json`, `data/grid_carbon_intensity.json`). Maps **209 countries** (**193/225** port countries) to 2025 grid intensity (`gCO₂e/kWh`) for shore power and supplies EU ETS (`40%/70%/100%`) + IMO levy presets. |
+| **Phase 2: EU-MRV 2025 ML Validation & Calibration** | **THETIS-MRV 2025 Annual Report** (`2025-v114-17122026-EU MRV Publication of information.xlsx`, 17,604 ships) | [`scripts/prepare_eu_mrv.py`](scripts/prepare_eu_mrv.py) cleans **11,664 cargo vessels** (`datasets/eu_mrv_cleaned.csv`), computes CII grades (`A: 9,598`, `B: 659`, `C: 559`, `D: 340`, `E: 508`), calibrates `FuelPredictor` (**Test $R^2 = 0.8939$**), and benchmarks on a held-out 20% EU-MRV split (`2,333` ships: **$R^2 = 0.6113$**, **MAE = 28.82 t / 1,000 nm**; Bulk `18.76%` MAPE, Container `31.03%` MAPE, Oil Tanker `29.86%` MAPE). |
+| **Phase 3: Live Route Metocean & Per-Sea Breakdown** | **Open-Meteo Marine & Weather Forecast APIs** (free, no key, JSON) | [`core/metocean.py`](core/metocean.py) samples up to 8 antimeridian-normalized waypoints along each `searoute` path, fetches wave height ($H_s$), ocean current, sea level (`sea_level_height_msl`), and wind (`knots` → WMO Beaufort), computes $w_f = 1.0 + 0.05 \cdot \text{Beaufort} + 0.02 \cdot H_s$, groups conditions by sea/ocean basin (`classify_sea_region`), caches 3h in SQLite, and serves non-blocking `POST /api/metocean` to `frontend-v2` and Streamlit. |
+| **Phase 4: Global Shipping Lanes & Map Wrapping** | **Global Shipping Lanes** (`Shipping_Lanes_v1.geojson` → `data/shipping_lanes.geojson`) | [`core/map_renderer.py`](core/map_renderer.py) adds toggleable Major/Middle/Minor shipping corridor overlays, Small/Medium/Large port styling, `no_wrap=True` tile clipping at `±180°`, and exact latitude interpolation in `split_antimeridian()` for trans-Pacific routes. |
+
 ---
 
 ## Repository Structure
@@ -158,26 +181,35 @@ qifc-sih-2026/
 │   ├── nsga2_optimizer.py          # Classical NSGA-II baseline optimizer
 │   ├── ports_data.py               # World ports (13,275+ UN/LOCODE + NGA WPI) & Haversine helper
 │   ├── sea_router.py               # searoute + Shapely sea routing, Nominatim geocode, OSRM road legs
-│   ├── map_renderer.py             # Leaflet + MarkerCluster + Fuse.js 2D map renderer for Streamlit
+│   ├── metocean.py                 # Live Open-Meteo Marine + Wind fetcher, Beaufort & per-sea breakdown
+│   ├── map_renderer.py             # Canvas Folium builder, shipping lanes & ±180° antimeridian split
 │   └── benchmark.py                # Hypervolume, spacing, and convergence benchmarking
+├── scripts/
+│   ├── build_grid_intensity.py     # Ember 2025 CSV -> data/grid_carbon_intensity.json
+│   └── prepare_eu_mrv.py           # EU-MRV 2025 cleaner, CII grader & FuelPredictor validator
 ├── streamlit_app/                  # Standalone Streamlit Dashboard (Internal Testing)
 │   ├── __init__.py
 │   ├── app.py                      # Streamlit entry point (calls core directly)
+│   ├── map_selector.py             # Bidirectional Folium map & live sea-state panel
 │   ├── tab_optimizer.py            # Tab 1: Quantum Fleet Optimizer & Pareto Explorer
 │   ├── tab_scenarios.py            # Tab 2: Alternative Fuels & Green Corridors
 │   ├── tab_benchmark.py            # Tab 3: Adversarial QIEA vs NSGA-II Benchmarks
-│   └── tab_predictor.py            # Tab 4: AI Predictor & What-if UI
-├── frontend-v2/                    # Modern React Frontend (Vite + Tailwind + Recharts)
+│   └── tab_predictor.py            # Tab 4: AI Predictor & EU-MRV Validation UI
+├── frontend-v2/                    # Modern React Frontend (Vite + Tailwind + Recharts + Globe)
 │   ├── src/
 │   └── package.json
-├── datasets/                       # Real maritime datasets
-│   ├── ship_fuel_efficiency.csv    # 1,440 real voyage records across 120 vessels
-│   └── methane-emissions.csv       # IMO/OWID shipping emissions reference
+├── datasets/                       # Real maritime datasets (EU-MRV, Ember, ICAP, Ship Fuel, OWID)
 ├── data/
-│   ├── synthetic_voyages.csv       # Generated 5,000 synthetic physics records
-│   └── combined_dataset.csv        # Merged 6,440-row training dataset
+│   ├── cii_reference_factors.json  # IMO MEPC.337/338/339(76) CII parameters
+│   ├── fuel_benchmarks.json        # FuelEU WtW factors & Ship & Bunker price bands
+│   ├── carbon_pricing_benchmarks.json # EU ETS phase-in & IMO levy presets
+│   ├── grid_carbon_intensity.json  # Ember 2025 gCO2e/kWh for 209 countries
+│   ├── shipping_lanes.geojson      # Global shipping corridors (Major/Middle/Minor)
+│   ├── ports.json                  # 13,275 world ports
+│   └── route_cache.db              # SQLite cache for sea routes & 3h metocean data
 ├── models/
-│   ├── catboost_fuel_model.cbm     # Serialized CatBoost model (test R² = 0.9948)
+│   ├── catboost_fuel_model.cbm     # Serialized CatBoost model
+│   ├── eu_mrv_validation.json      # 2025 EU-MRV held-out benchmark summary
 │   └── model_metadata.json         # Evaluation metrics & feature importance scores
 ├── tests/
 │   ├── test_api.py                 # FastAPI integration tests
