@@ -30,8 +30,9 @@ function summarise(res, front, cheapest, cleanest, cargo, routeName) {
   return out.join(' ');
 }
 
-export default function Fleet({ data, setError }) {
-  const { routes, fuels } = data;
+export default function Fleet({ data, setError, liveVoyage }) {
+  const { routes, fuels, benchmarks } = data;
+  const presets = benchmarks?.carbon_pricing?.presets || [];
   const [cargo, setCargo] = useState(lastRun?.cargo ?? 65000);
   const [routeId, setRouteId] = useState(lastRun?.routeId ?? 'R-01');
   const [algo, setAlgo] = useState(lastRun?.algo ?? 'QIEA');
@@ -46,7 +47,14 @@ export default function Fleet({ data, setError }) {
     setRunning(true);
     try {
       const t0 = performance.now();
-      const r = await api.optimize({ cargo_demand_tons: cargo, route_id: routeId, algorithm: algo, allowed_fuels: allowed, carbon_tax_per_ton: tax, generations: gens, pop_size: 30 });
+      const body = { cargo_demand_tons: cargo, route_id: routeId === 'LIVE_VOYAGE' ? 'R-01' : routeId, algorithm: algo, allowed_fuels: allowed, carbon_tax_per_ton: tax, generations: gens, pop_size: 30 };
+      if (routeId === 'LIVE_VOYAGE' && liveVoyage) {
+        body.custom_origin = liveVoyage.origin;
+        body.custom_destination = liveVoyage.destination;
+        body.custom_distance_nm = liveVoyage.distance_nm;
+        body.custom_weather_factor = liveVoyage.weather_factor;
+      }
+      const r = await api.optimize(body);
       // let the evolution ticker play out — the result itself is not altered
       await new Promise((ok) => setTimeout(ok, Math.max(0, 1100 - (performance.now() - t0))));
       const front = [...r.pareto_front].sort((a, b) => a.total_cost_usd - b.total_cost_usd);
@@ -60,7 +68,7 @@ export default function Fleet({ data, setError }) {
     } finally {
       setRunning(false);
     }
-  }, [cargo, routeId, algo, tax, allowed, setError]);
+  }, [cargo, routeId, algo, tax, allowed, setError, liveVoyage]);
 
   useEffect(() => { if (!res) run(); /* first visit */ }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (lastRun) lastRun.sel = sel; }, [sel]);
@@ -101,7 +109,7 @@ export default function Fleet({ data, setError }) {
       <div className="panel chapter-enter" style={{ marginTop: 14, padding: '10px 18px', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: 14, alignItems: 'baseline' }}>
         <span className="sticker" style={{ alignSelf: 'start' }}>{running ? 'EVOLVING' : 'SUMMARY'}</span>
         <div style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--ink)' }}>
-          {running ? 'Searching fleet deployments…' : res ? summarise(res, front, cheapest, cleanest, res.cargo ?? cargo, routes[res.routeId ?? routeId]?.name ?? routeId) : 'Press Engage to run the optimiser.'}
+          {running ? 'Searching fleet deployments…' : res ? summarise(res, front, cheapest, cleanest, res.cargo ?? cargo, res.routeId === 'LIVE_VOYAGE' && liveVoyage ? `${liveVoyage.origin} → ${liveVoyage.destination} (wf ${liveVoyage.weather_factor}×)` : (routes[res.routeId ?? routeId]?.name ?? routeId)) : 'Press Engage to run the optimiser.'}
         </div>
       </div>
 
@@ -113,6 +121,7 @@ export default function Fleet({ data, setError }) {
             <label className="field">
               <span className="label">Corridor</span>
               <select className="select" value={routeId} onChange={(e) => setRouteId(e.target.value)}>
+                {liveVoyage && <option value="LIVE_VOYAGE">LIVE · {liveVoyage.origin} → {liveVoyage.destination} · {Math.round(liveVoyage.distance_nm).toLocaleString()} nm ({liveVoyage.weather_factor}×)</option>}
                 {Object.entries(routes).map(([k, r]) => <option key={k} value={k}>{r.name} · {r.distance_nm.toLocaleString()} nm</option>)}
               </select>
             </label>
@@ -137,6 +146,16 @@ export default function Fleet({ data, setError }) {
             </div>
             <div style={{ gridColumn: '1 / 3' }}>
               <Range label="Carbon tax" value={tax} min={0} max={300} step={10} onChange={setTax} format={(v) => (v ? `$${v} / t CO₂ · added to cost` : 'none')} />
+              {presets.length > 0 && (
+                <div className="chips" style={{ marginTop: 8 }}>
+                  {presets.map((p) => (
+                    <button key={p.id} type="button" className={`chip ${tax === p.usd_per_ton_co2 ? 'on' : ''}`} style={{ '--c': 'var(--amber)' }}
+                      title={p.description} onClick={() => setTax(p.usd_per_ton_co2)}>
+                      <i />{p.label.replace(/\s*\(.*?\)/, '')} (${p.usd_per_ton_co2})
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
